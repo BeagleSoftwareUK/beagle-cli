@@ -1,4 +1,9 @@
 {
+  "agenda": {
+    "method": "get",
+    "path": "/tasks",
+    "status": 200
+  },
   "contacts": {
     "method": "get",
     "path": "/contacts",

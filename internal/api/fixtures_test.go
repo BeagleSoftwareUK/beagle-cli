@@ -142,3 +142,15 @@ func TestFixturesDecode(t *testing.T) {
 		t.Errorf("meta: %+v", meta)
 	}
 }
+
+func TestAgendaFixtureDecodes(t *testing.T) {
+	var out struct {
+		Data Agenda `json:"data"`
+	}
+	if err := json.Unmarshal(fixture(t, "agenda"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Data.Overdue) != 1 || out.Data.Overdue[0].ID == "" || out.Data.DueToday == nil {
+		t.Fatalf("agenda = %+v", out.Data)
+	}
+}

@@ -122,6 +122,12 @@ func (c *Client) Contacts(ctx context.Context, o ListOptions) (Page[Contact], er
 	return list[Contact](ctx, c, "/contacts", o)
 }
 
+// CustomerContacts is one customer's contacts, newest first, unpaged. The
+// contact list itself cannot be narrowed to a customer.
+func (c *Client) CustomerContacts(ctx context.Context, customerID string) (Page[Contact], error) {
+	return list[Contact](ctx, c, "/customers/"+url.PathEscape(customerID)+"/contacts", ListOptions{})
+}
+
 func (c *Client) Projects(ctx context.Context, o ListOptions) (Page[Project], error) {
 	return list[Project](ctx, c, "/projects", o)
 }
@@ -138,6 +144,23 @@ func (c *Client) ProjectTasks(ctx context.Context, projectID string) (Page[Task]
 
 func (c *Client) Tasks(ctx context.Context, o ListOptions) (Page[Task], error) {
 	return list[Task](ctx, c, "/tasks", o)
+}
+
+// Agenda is the signed-in member's open tasks: overdue, due today and due in
+// the next few days, by the organisation's date. The server answers 403 when
+// the member's tasks module is off.
+type Agenda struct {
+	Overdue  []Task `json:"overdue"`
+	DueToday []Task `json:"due_today"`
+	Upcoming []Task `json:"upcoming"`
+}
+
+func (c *Client) Agenda(ctx context.Context) (Agenda, error) {
+	var out struct {
+		Data Agenda `json:"data"`
+	}
+	err := c.Do(ctx, Request{Method: http.MethodGet, Path: "/tasks", Query: url.Values{"scope": {"agenda"}}, Out: &out})
+	return out.Data, err
 }
 
 func (c *Client) Task(ctx context.Context, id string) (Task, error) {

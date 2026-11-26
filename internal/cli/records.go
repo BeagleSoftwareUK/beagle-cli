@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/api"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/output"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/parse"
 )
 
 var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -733,63 +733,25 @@ func (a *App) searchCmd() *cobra.Command {
 // now is replaced in tests.
 var now = time.Now
 
-// parseDate accepts YYYY-MM-DD, today, tomorrow and yesterday, in local time.
+// parseDate, parseMinutes and formatMinutes are the shared parsers, with a
+// mistake reported as a usage error.
 func parseDate(s string) (string, error) {
-	const layout = "2006-01-02"
-	switch strings.ToLower(s) {
-	case "today":
-		return now().Format(layout), nil
-	case "tomorrow":
-		return now().AddDate(0, 0, 1).Format(layout), nil
-	case "yesterday":
-		return now().AddDate(0, 0, -1).Format(layout), nil
+	date, err := parse.Date(s, now())
+	if err != nil {
+		return "", usageError{err.Error()}
 	}
-	if _, err := time.Parse(layout, s); err != nil {
-		return "", usagef("%q is not a date; use YYYY-MM-DD, today, tomorrow or yesterday", s)
-	}
-	return s, nil
+	return date, nil
 }
 
-var durationPattern = regexp.MustCompile(`^(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m)?$`)
-
-// parseMinutes accepts 90, 45m, 2h, 1h30m and 1.5h.
 func parseMinutes(s string) (int, error) {
-	bad := usagef("%q is not a duration; use minutes (90) or hours and minutes (1h30m, 1.5h)", s)
-	if n, err := strconv.Atoi(s); err == nil {
-		if n <= 0 {
-			return 0, bad
-		}
-		return n, nil
+	minutes, err := parse.Minutes(s)
+	if err != nil {
+		return 0, usageError{err.Error()}
 	}
-	m := durationPattern.FindStringSubmatch(strings.ToLower(s))
-	if m == nil || (m[1] == "" && m[2] == "") {
-		return 0, bad
-	}
-	total := 0.0
-	if m[1] != "" {
-		hours, _ := strconv.ParseFloat(m[1], 64)
-		total += hours * 60
-	}
-	if m[2] != "" {
-		minutes, _ := strconv.Atoi(m[2])
-		total += float64(minutes)
-	}
-	if total < 1 {
-		return 0, bad
-	}
-	return int(total + 0.5), nil
+	return minutes, nil
 }
 
-func formatMinutes(m int) string {
-	switch {
-	case m < 60:
-		return fmt.Sprintf("%dm", m)
-	case m%60 == 0:
-		return fmt.Sprintf("%dh", m/60)
-	default:
-		return fmt.Sprintf("%dh%02dm", m/60, m%60)
-	}
-}
+func formatMinutes(m int) string { return parse.FormatMinutes(m) }
 
 // shortTime shows a timestamp as a local date and time.
 func shortTime(iso string) string {

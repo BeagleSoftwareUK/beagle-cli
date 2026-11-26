@@ -17,6 +17,7 @@ import (
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/auth"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/config"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/output"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/tui"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/version"
 )
 
@@ -45,6 +46,8 @@ type App struct {
 	// OpenBrowser and NewStore are replaced in tests.
 	OpenBrowser func(string) error
 	NewStore    func(config.Config) (auth.Store, error)
+	RunTUI      func(ctx context.Context, client *api.Client, host string, me api.Me) error
+	IsTerminal  func() bool
 
 	cfg     config.Config
 	loaded  bool
@@ -125,7 +128,7 @@ func (a *App) API() (*api.Client, error) {
 
 // NewRoot builds the command tree.
 func NewRoot(out, errOut io.Writer) (*cobra.Command, *App) {
-	app := &App{Out: out, Err: errOut, OpenBrowser: auth.OpenBrowser, NewStore: auth.NewStore}
+	app := &App{Out: out, Err: errOut, OpenBrowser: auth.OpenBrowser, NewStore: auth.NewStore, RunTUI: tui.Run, IsTerminal: tui.HasTerminal}
 
 	root := &cobra.Command{
 		Use:           "beagle",
@@ -145,7 +148,7 @@ func NewRoot(out, errOut io.Writer) (*cobra.Command, *App) {
 		app.loginCmd(), app.logoutCmd(), app.whoamiCmd(), app.orgCmd(),
 		app.setupCmd(), app.doctorCmd(),
 		app.customersCmd(), app.contactsCmd(), app.projectsCmd(), app.tasksCmd(),
-		app.notesCmd(), app.timeCmd(), app.searchCmd(),
+		app.notesCmd(), app.timeCmd(), app.searchCmd(), app.tuiCmd(),
 	)
 	return root, app
 }

@@ -67,6 +67,31 @@ beagle search harbour
 A record can be named by its reference (`PR-00012`, `TSK-00042`), by its name,
 or by its id. A name that matches more than one record is refused, not guessed.
 
+### Full screen
+
+```sh
+beagle tui
+```
+
+Your tasks, customers and projects in one full-screen view. It opens on the tasks that are
+overdue or due soon.
+
+| Key | Does |
+|---|---|
+| `1` `2` `3` `4` | Home, Customers, Projects, Tasks |
+| `↑` `↓` or `j` `k` | move; `g` and `G` jump to the first and last row |
+| `enter` | open the row; `esc` goes back |
+| `tab` | next tab on a customer or project |
+| `/` | search customers, projects and tasks, and jump to one |
+| `f` | filter the list in view |
+| `n` | new task (on a project or customer screen, it is linked to it) |
+| `x` | complete or reopen the task under the cursor |
+| `a` | add a one-line note to the customer or project; `e` writes it in `$EDITOR` |
+| `t` | log time on the project |
+| `r` | refresh; `:` lists every command; `?` shows the keys; `q` quits |
+
+It needs a terminal. In a script or a pipe, use the commands above.
+
 ### Scripts
 
 Every command takes `--json` and then prints the server's answer unchanged. An

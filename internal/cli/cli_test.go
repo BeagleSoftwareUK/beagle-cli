@@ -18,6 +18,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/api"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/auth"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/config"
 )
@@ -742,5 +743,38 @@ func TestAnOrdinaryFailureIsNotCalledAUsageMistake(t *testing.T) {
 	}
 	if code, _, _ := w.run("tasks", "list", "--nope"); code != ExitUsage {
 		t.Errorf("an unknown flag: code=%d", code)
+	}
+}
+
+func TestTUIStartsSignedInOnATerminalOnly(t *testing.T) {
+	w := newWorld(t)
+	var started api.Me
+	terminal := true
+	setup := func(a *App) {
+		a.IsTerminal = func() bool { return terminal }
+		a.RunTUI = func(_ context.Context, _ *api.Client, host string, me api.Me) error {
+			if host != w.srv.URL {
+				t.Errorf("host = %q", host)
+			}
+			started = me
+			return nil
+		}
+	}
+	if code, _, errOut := w.runWith(setup, "tui"); code != ExitOK || started.Beagle.Email != "person@example.com" {
+		t.Fatalf("code=%d started=%+v err=%s", code, started, errOut)
+	}
+
+	started = api.Me{}
+	terminal = false
+	if code, _, errOut := w.runWith(setup, "tui"); code != ExitUsage || !strings.Contains(errOut, "needs a terminal") || started.Beagle.Email != "" {
+		t.Errorf("in a pipe: code=%d err=%s", code, errOut)
+	}
+	terminal = true
+	if code, _, _ := w.runWith(setup, "tui", "--json"); code != ExitUsage {
+		t.Errorf("--json: code=%d", code)
+	}
+	w.store.Delete(w.srv.URL)
+	if code, _, _ := w.runWith(setup, "tui"); code != ExitSignedOut || started.Beagle.Email != "" {
+		t.Errorf("signed out: code=%d", code)
 	}
 }

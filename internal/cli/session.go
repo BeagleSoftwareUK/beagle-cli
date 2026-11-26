@@ -433,3 +433,36 @@ func leadingDigits(s string) string {
 	}
 	return s
 }
+
+func (a *App) tuiCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "tui",
+		Short: "Browse and update Beagle CRM full screen",
+		Long: "A full-screen view of your tasks, customers and projects. Press ? inside it for the keys.\n" +
+			"It needs a terminal: in a script or a pipe, use the other commands.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if a.jsonFlag {
+				return usagef("--json does not apply to the full-screen view")
+			}
+			if !a.IsTerminal() {
+				return usagef("`beagle tui` needs a terminal; in a script or a pipe, use the other commands")
+			}
+			client, err := a.API()
+			if err != nil {
+				return err
+			}
+			host, err := a.Host()
+			if err != nil {
+				return err
+			}
+			// Asked before the screen is taken over, so that not being signed
+			// in is reported the usual way.
+			me, err := client.Me(cmd.Context())
+			if err != nil {
+				return err
+			}
+			return a.RunTUI(cmd.Context(), client, host, me)
+		},
+	}
+}
