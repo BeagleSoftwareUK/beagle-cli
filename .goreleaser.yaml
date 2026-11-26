@@ -38,6 +38,43 @@ release:
     - glob: ./install.sh
     - glob: ./install.ps1
 
+# Homebrew and Scoop. Both are published only when the release job has
+# TAP_GITHUB_TOKEN (a token that can push to the two repositories below);
+# without it the release still succeeds and these are skipped.
+homebrew_casks:
+  - name: beagle
+    binaries: [beagle]
+    homepage: https://beaglecrm.uk
+    description: Beagle CRM from the terminal
+    skip_upload: '{{ if index .Env "TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    commit_author: &bot
+      name: Beagle Software
+      email: 178406632+BeagleSoftwareUK@users.noreply.github.com
+    repository:
+      owner: BeagleSoftwareUK
+      name: homebrew-tap
+      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+    # The builds are not signed by Apple yet, so clear the quarantine flag
+    # Homebrew sets, or Gatekeeper refuses to run the binary.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/beagle"]
+          end
+
+scoops:
+  - name: beagle
+    homepage: https://beaglecrm.uk
+    description: Beagle CRM from the terminal
+    license: MIT
+    skip_upload: '{{ if index .Env "TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    commit_author: *bot
+    repository:
+      owner: BeagleSoftwareUK
+      name: scoop-bucket
+      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+
 changelog:
   use: github-native
 

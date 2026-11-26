@@ -221,6 +221,7 @@ func TestAnArchiveWithoutTheBinaryChangesNothing(t *testing.T) {
 func TestABinaryOwnedByAPackageManagerIsLeftToIt(t *testing.T) {
 	for path, manager := range map[string]string{
 		"/opt/homebrew/Cellar/beagle/1.2.0/bin/beagle":     "Homebrew",
+		"/opt/homebrew/Caskroom/beagle/1.2.0/beagle":       "Homebrew",
 		"/home/linuxbrew/.linuxbrew/Cellar/b/1/bin/beagle": "Homebrew",
 		`C:\Users\a\scoop\apps\beagle\current\beagle.exe`:  "Scoop",
 	} {

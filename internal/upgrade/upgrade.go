@@ -117,7 +117,7 @@ func (u *Updater) Managed() error {
 	// one Homebrew installed is a link there, and Exe is what it points to.
 	p := filepath.ToSlash(u.Exe)
 	switch {
-	case strings.Contains(p, "/Cellar/"):
+	case strings.Contains(p, "/Cellar/"), strings.Contains(p, "/Caskroom/"):
 		return &ManagedError{"Homebrew", "brew upgrade beagle"}
 	case strings.Contains(strings.ToLower(p), "/scoop/apps/"):
 		return &ManagedError{"Scoop", "scoop update beagle"}
