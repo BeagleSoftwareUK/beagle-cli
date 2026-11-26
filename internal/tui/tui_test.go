@@ -297,7 +297,7 @@ func TestAProjectShowsItsTasksPhasesAndTime(t *testing.T) {
 	h.press("tab")
 	h.sees("PHASE")
 	h.press("]", "]")
-	h.sees("2026-11-25", "1h30m")
+	h.sees("25/11/2026", "1h30m")
 	h.press("shift+tab")
 	h.sees("An example note.")
 }
@@ -445,7 +445,7 @@ func TestNewTaskOnAProject(t *testing.T) {
 	for range "someday" {
 		h.press("backspace")
 	}
-	h.typeText("tomorrow")
+	h.typeText("27/11/2026") // typed the UK way, sent the server's way
 	h.press("ctrl+s")
 
 	h.sees("Added TSK-00009 Order the cable.")
@@ -538,7 +538,7 @@ func TestLogTime(t *testing.T) {
 	h.press("tab", "tab")
 	h.typeText("Site visit")
 	h.press("enter")
-	h.sees("Logged 1h30m on 2026-11-26.")
+	h.sees("Logged 1h30m on 26/11/2026.")
 	body := h.last("POST", path).Body["time_entry"].(map[string]any)
 	if body["minutes"] != float64(90) || body["entry_date"] != "2026-11-26" || body["note"] != "Site visit" {
 		t.Errorf("sent %v", body)

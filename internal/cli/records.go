@@ -282,7 +282,7 @@ func (a *App) projectsCmd() *cobra.Command {
 				rows := make([][]string, 0, len(page.Data))
 				for _, pr := range page.Data {
 					rows = append(rows, []string{output.Str(pr.Reference), projectStatus(pr),
-						output.Truncate(pr.Name, 48), refName(pr.Customer), output.Str(pr.TargetDate)})
+						output.Truncate(pr.Name, 48), refName(pr.Customer), parse.ShowDate(output.Str(pr.TargetDate))})
 				}
 				a.printer().Table([]string{"REF", "STATUS", "NAME", "CUSTOMER", "TARGET"}, rows)
 				a.footer(page.Pagination, len(page.Data))
@@ -315,13 +315,13 @@ func (a *App) projectsCmd() *cobra.Command {
 				a.printer().Fields("Reference", output.Str(pr.Reference), "Name", pr.Name,
 					"Status", projectStatus(pr), "Blocked by", output.Str(pr.BlockerReason),
 					"Customer", refName(pr.Customer), "Owner", refName(pr.Owner),
-					"Start", output.Str(pr.StartDate), "Target", output.Str(pr.TargetDate),
+					"Start", parse.ShowDate(output.Str(pr.StartDate)), "Target", parse.ShowDate(output.Str(pr.TargetDate)),
 					"Visibility", pr.Visibility, "Summary", output.Str(pr.Summary), "Id", pr.ID)
 				if len(pr.Phases) > 0 {
 					a.printer().Line("")
 					rows := make([][]string, 0, len(pr.Phases))
 					for _, ph := range pr.Phases {
-						rows = append(rows, []string{ph.Name, ph.Status, output.Str(ph.TargetDate)})
+						rows = append(rows, []string{ph.Name, ph.Status, parse.ShowDate(output.Str(ph.TargetDate))})
 					}
 					a.printer().Table([]string{"PHASE", "STATUS", "TARGET"}, rows)
 				}
@@ -451,7 +451,7 @@ func (a *App) tasksCmd() *cobra.Command {
 			return a.printer().Result(t, func() { a.printer().Line("Added %s.", taskLabel(t)) })
 		},
 	}
-	add.Flags().StringVar(&due, "due", "", "due date: YYYY-MM-DD, today or tomorrow")
+	add.Flags().StringVar(&due, "due", "", "due date: DD/MM/YYYY, today or tomorrow")
 	add.Flags().StringVar(&description, "description", "", "longer description")
 	add.Flags().StringVar(&addProject, "project", "", "put the task in this project")
 	add.Flags().StringVar(&addCustomer, "customer", "", "link the task to this customer")
@@ -495,7 +495,7 @@ func taskLabel(t api.Task) string {
 func (a *App) taskTable(tasks []api.Task) {
 	rows := make([][]string, 0, len(tasks))
 	for _, t := range tasks {
-		rows = append(rows, []string{output.Str(t.TaskNumber), output.Str(t.Status), output.Str(t.DueDate),
+		rows = append(rows, []string{output.Str(t.TaskNumber), output.Str(t.Status), parse.ShowDate(output.Str(t.DueDate)),
 			output.Truncate(output.Str(t.Name), 56), refName(t.AssignedTo)})
 	}
 	a.printer().Table([]string{"NUMBER", "STATUS", "DUE", "NAME", "ASSIGNED"}, rows)
@@ -503,7 +503,7 @@ func (a *App) taskTable(tasks []api.Task) {
 
 func (a *App) taskFields(t api.Task) {
 	a.printer().Fields("Number", output.Str(t.TaskNumber), "Name", output.Str(t.Name),
-		"Status", output.Str(t.Status), "Due", strings.TrimSpace(output.Str(t.DueDate)+" "+output.Str(t.DueTime)),
+		"Status", output.Str(t.Status), "Due", strings.TrimSpace(parse.ShowDate(output.Str(t.DueDate))+" "+output.Str(t.DueTime)),
 		"Assigned to", refName(t.AssignedTo), "Owner", refName(t.Owner), "Customer", refName(t.Customer),
 		"Description", output.Str(t.Description), "Id", t.ID)
 }
@@ -635,7 +635,7 @@ func (a *App) timeCmd() *cobra.Command {
 					if e.Project != nil {
 						name = e.Project.Name
 					}
-					rows = append(rows, []string{e.EntryDate, formatMinutes(e.Minutes), refName(e.Beagle),
+					rows = append(rows, []string{parse.ShowDate(e.EntryDate), formatMinutes(e.Minutes), refName(e.Beagle),
 						output.Truncate(name, 32), output.Truncate(output.Str(e.Note), 48)})
 				}
 				a.printer().Table([]string{"DATE", "TIME", "WHO", "PROJECT", "NOTE"}, rows)
@@ -683,11 +683,11 @@ func (a *App) timeCmd() *cobra.Command {
 				return err
 			}
 			return a.printer().Result(e, func() {
-				a.printer().Line("Logged %s on %s.", formatMinutes(e.Minutes), e.EntryDate)
+				a.printer().Line("Logged %s on %s.", formatMinutes(e.Minutes), parse.ShowDate(e.EntryDate))
 			})
 		},
 	}
-	add.Flags().StringVar(&date, "date", "today", "the day worked: YYYY-MM-DD, today or yesterday")
+	add.Flags().StringVar(&date, "date", "today", "the day worked: DD/MM/YYYY, today or yesterday")
 	add.Flags().StringVar(&note, "note", "", "what the time was spent on")
 	add.Flags().StringVar(&task, "task", "", "the task the time was spent on")
 	add.Flags().BoolVar(&nonBillable, "non-billable", false, "mark the time as not billable")
@@ -754,10 +754,4 @@ func parseMinutes(s string) (int, error) {
 func formatMinutes(m int) string { return parse.FormatMinutes(m) }
 
 // shortTime shows a timestamp as a local date and time.
-func shortTime(iso string) string {
-	t, err := time.Parse(time.RFC3339, iso)
-	if err != nil {
-		return iso
-	}
-	return t.Local().Format("2006-01-02 15:04")
-}
+func shortTime(iso string) string { return parse.ShowTime(iso) }

@@ -285,7 +285,7 @@ func TestTimeAdd(t *testing.T) {
 		`{"data":{"id":"e1","entry_date":"2026-11-25","minutes":90,"billable":false,"project_id":"p1"}}`)
 
 	code, out, errOut := w.run("time", "add", "PR-00001", "1h30m", "--date", "yesterday", "--note", "Site visit", "--non-billable")
-	if code != ExitOK || !strings.Contains(out, "Logged 1h30m on 2026-11-25.") {
+	if code != ExitOK || !strings.Contains(out, "Logged 1h30m on 25/11/2026.") {
 		t.Fatalf("code=%d out=%s err=%s", code, out, errOut)
 	}
 	entry := w.last("POST", "/api/v1/projects/p1/time_entries").Body["time_entry"].(map[string]any)

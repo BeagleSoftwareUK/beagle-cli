@@ -121,7 +121,7 @@ func (m *Model) newTask() tea.Cmd {
 			made, err := client.CreateTask(ctx, task)
 			return doneMsg{text: "Added " + joinNonEmpty(" ", str(made.TaskNumber), str(made.Name)) + ".", err: err}
 		}, nil
-	}, field("Name", "what needs doing", true), field("Due", "YYYY-MM-DD, today, tomorrow (optional)", false), field("Details", "optional", false))
+	}, field("Name", "what needs doing", true), field("Due", "DD/MM/YYYY, today, tomorrow (optional)", false), field("Details", "optional", false))
 	return nil
 }
 
@@ -205,7 +205,7 @@ func (m *Model) logTime() tea.Cmd {
 		title = fmt.Sprintf("Log time on %s (%s)", joinNonEmpty(" ", str(t.task.TaskNumber), str(t.task.Name)), t.projectName)
 	}
 	client, ctx, now := m.client, m.ctx, m.now
-	date := field("Date", "YYYY-MM-DD, today, yesterday", true)
+	date := field("Date", "DD/MM/YYYY, today, yesterday", true)
 	date.input.SetValue("today")
 	m.overlay = newForm(title, func(v []string) (tea.Cmd, error) {
 		minutes, err := parse.Minutes(v[0])
@@ -219,7 +219,7 @@ func (m *Model) logTime() tea.Cmd {
 		entry := api.NewTimeEntry{EntryDate: day, Minutes: minutes, Note: v[2], TaskID: taskID}
 		return func() tea.Msg {
 			made, err := client.CreateTimeEntry(ctx, t.projectID, entry)
-			return doneMsg{text: fmt.Sprintf("Logged %s on %s.", parse.FormatMinutes(made.Minutes), made.EntryDate), err: err}
+			return doneMsg{text: fmt.Sprintf("Logged %s on %s.", parse.FormatMinutes(made.Minutes), parse.ShowDate(made.EntryDate)), err: err}
 		}, nil
 	}, field("Time", "90, 45m, 1h30m, 1.5h", true), date, field("Note", "optional", false))
 	return nil

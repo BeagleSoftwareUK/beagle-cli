@@ -158,13 +158,13 @@ func projectRow(p api.Project) row {
 	if p.Blocked {
 		status += " (blocked)"
 	}
-	return row{cells: []string{str(p.Reference), p.Name, refName(p.Customer), status, str(p.TargetDate)}, data: p}
+	return row{cells: []string{str(p.Reference), p.Name, refName(p.Customer), status, parse.ShowDate(str(p.TargetDate))}, data: p}
 }
 
 var projectCols = []column{{"REF", 9}, {"PROJECT", 0}, {"CUSTOMER", 24}, {"STATUS", 22}, {"TARGET", 10}}
 
 func taskRow(t api.Task) row {
-	return row{cells: []string{str(t.TaskNumber), str(t.Name), taskStatus(t), str(t.DueDate), refName(t.AssignedTo)}, data: t}
+	return row{cells: []string{str(t.TaskNumber), str(t.Name), taskStatus(t), parse.ShowDate(str(t.DueDate)), refName(t.AssignedTo)}, data: t}
 }
 
 func taskStatus(t api.Task) string {
@@ -178,10 +178,7 @@ func taskStatus(t api.Task) string {
 var taskCols = []column{{"NO", 9}, {"TASK", 0}, {"STATUS", 16}, {"DUE", 10}, {"ASSIGNED", 18}}
 
 func noteRow(n api.Note) row {
-	when := n.InsertedAt
-	if len(when) >= 10 {
-		when = when[:10]
-	}
+	when := parse.ShowDate(n.InsertedAt)
 	return row{cells: []string{when, refName(n.CreatedBy), str(n.Content)}, data: n}
 }
 
@@ -199,7 +196,7 @@ func homeScreen(c *api.Client) *screen {
 			var rows []row
 			add := func(when string, tasks []api.Task) {
 				for _, t := range tasks {
-					rows = append(rows, row{cells: []string{when, str(t.TaskNumber), str(t.Name), str(t.DueDate), taskStatus(t)}, data: t})
+					rows = append(rows, row{cells: []string{when, str(t.TaskNumber), str(t.Name), parse.ShowDate(str(t.DueDate)), taskStatus(t)}, data: t})
 				}
 			}
 			add("Overdue", a.Overdue)
@@ -307,12 +304,12 @@ func projectScreen(c *api.Client, id, title string) *screen {
 			}
 			s.head = []string{
 				s.title,
-				joinNonEmpty(" · ", status, refName(p.Customer), prefixed("owner ", refName(p.Owner)), prefixed("target ", str(p.TargetDate))),
+				joinNonEmpty(" · ", status, refName(p.Customer), prefixed("owner ", refName(p.Owner)), prefixed("target ", parse.ShowDate(str(p.TargetDate)))),
 				oneLine(str(p.Summary)),
 			}
 			phases.rows = nil
 			for _, ph := range p.Phases {
-				phases.rows = append(phases.rows, row{cells: []string{ph.Name, strings.ReplaceAll(ph.Status, "_", " "), str(ph.TargetDate)}, data: ph})
+				phases.rows = append(phases.rows, row{cells: []string{ph.Name, strings.ReplaceAll(ph.Status, "_", " "), parse.ShowDate(str(ph.TargetDate))}, data: ph})
 			}
 		},
 		panes: []*pane{
@@ -331,7 +328,7 @@ func projectScreen(c *api.Client, id, title string) *screen {
 						if e.Task != nil {
 							task = str(e.Task.Name)
 						}
-						return row{cells: []string{e.EntryDate, parse.FormatMinutes(e.Minutes), refName(e.Beagle), task, str(e.Note)}, data: e}
+						return row{cells: []string{parse.ShowDate(e.EntryDate), parse.FormatMinutes(e.Minutes), refName(e.Beagle), task, str(e.Note)}, data: e}
 					})
 				}},
 		},
@@ -348,7 +345,7 @@ func taskScreen(c *api.Client, id, title string) *screen {
 			s.title = joinNonEmpty(" ", str(t.TaskNumber), str(t.Name))
 			s.head = []string{
 				s.title,
-				joinNonEmpty(" · ", taskStatus(t), prefixed("due ", str(t.DueDate)), prefixed("assigned to ", refName(t.AssignedTo)), refName(t.Customer)),
+				joinNonEmpty(" · ", taskStatus(t), prefixed("due ", parse.ShowDate(str(t.DueDate))), prefixed("assigned to ", refName(t.AssignedTo)), refName(t.Customer)),
 			}
 			body.rows = textRows(str(t.Description))
 		},

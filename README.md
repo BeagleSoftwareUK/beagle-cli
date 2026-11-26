@@ -67,6 +67,9 @@ beagle search harbour
 A record can be named by its reference (`PR-00012`, `TSK-00042`), by its name,
 or by its id. A name that matches more than one record is refused, not guessed.
 
+Dates are shown and typed day first, `26/11/2026`. `today`, `tomorrow` and
+`yesterday` work too. `--json` prints dates as the server holds them, `2026-11-26`.
+
 ### Full screen
 
 ```sh
