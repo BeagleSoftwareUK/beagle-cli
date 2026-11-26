@@ -27,6 +27,22 @@ To read a script before running it, open
 [install.sh](install.sh) or [install.ps1](install.ps1). You can also download
 an archive from the releases page and put `beagle` anywhere on your `PATH`.
 
+**Homebrew** (macOS and Linux)
+
+```sh
+brew install BeagleSoftwareUK/tap/beagle
+```
+
+**Scoop** (Windows)
+
+```powershell
+scoop bucket add beagle https://github.com/BeagleSoftwareUK/scoop-bucket
+scoop install beagle
+```
+
+Installed either of these ways, upgrade with `brew upgrade beagle` or
+`scoop update beagle`; `beagle upgrade` will point you to it.
+
 **With Go** 1.26 or later:
 
 ```sh
