@@ -1,0 +1,45 @@
+{
+  "beagle": {
+    "email": "person@example.com",
+    "first_name": "Alex",
+    "id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+    "last_name": "Example",
+    "name": "Example Name"
+  },
+  "lead_sources": [
+    {
+      "label": "Example",
+      "value": "website"
+    },
+    {
+      "label": "Example",
+      "value": "referral"
+    }
+  ],
+  "min_supported_app_version": null,
+  "module_access": {
+    "campaigns": true,
+    "competitors": true,
+    "customers": true,
+    "invoicing": true,
+    "leads": true,
+    "procurement": true,
+    "projects": true,
+    "reports": true,
+    "tasks": true
+  },
+  "organisation": {
+    "id": "01a1ee82-ea34-7bc8-9fcd-a6b1b63715db",
+    "name": "Example Name",
+    "slug": "example-org"
+  },
+  "organisations": [
+    {
+      "id": "01a1ee82-ea34-7bc8-9fcd-a6b1b63715db",
+      "name": "Example Name",
+      "slug": "example-org"
+    }
+  ],
+  "role": "admin",
+  "writer": true
+}

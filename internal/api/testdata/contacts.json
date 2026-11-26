@@ -1,0 +1,60 @@
+{
+  "data": [
+    {
+      "customer": {
+        "id": "01a1ee90-ec43-784c-ac3f-5981f4c8a027",
+        "name": "Example Trading Ltd"
+      },
+      "customer_id": "01a1ee90-ec43-784c-ac3f-5981f4c8a027",
+      "department": null,
+      "first_name": "Alex",
+      "id": "01a1ee91-bfad-75d0-918e-1895789872b5",
+      "inserted_at": "2026-11-18T12:11:31Z",
+      "job_title": "Manager",
+      "last_name": "Example",
+      "lock_version": 1,
+      "marketing_email_opt_in": false,
+      "marketing_post_opt_in": false,
+      "marketing_sms_opt_in": false,
+      "mobile_phone": "07700 900000",
+      "primary_email": "person@example.com",
+      "primary_phone": "01632 960000",
+      "role": "decision_maker",
+      "salutation": "mr",
+      "supplier_id": null,
+      "updated_at": "2026-11-18T12:11:31Z"
+    },
+    {
+      "customer": {
+        "id": "01a1ee86-4813-769e-86ae-a1be006ad455",
+        "name": "Example Trading Ltd"
+      },
+      "customer_id": "01a1ee86-4813-769e-86ae-a1be006ad455",
+      "department": null,
+      "first_name": "Alex",
+      "id": "01a1ee87-cdbb-758e-86a4-897bb922f63a",
+      "inserted_at": "2026-11-18T12:00:39Z",
+      "job_title": "Manager",
+      "last_name": "Example",
+      "lock_version": 1,
+      "marketing_email_opt_in": false,
+      "marketing_post_opt_in": false,
+      "marketing_sms_opt_in": false,
+      "mobile_phone": null,
+      "primary_email": "person@example.com",
+      "primary_phone": "01632 960000",
+      "role": "finance",
+      "salutation": "mrs",
+      "supplier_id": null,
+      "updated_at": "2026-11-18T12:00:39Z"
+    }
+  ],
+  "pagination": {
+    "current_page": 1,
+    "has_next_page": true,
+    "has_previous_page": false,
+    "page_size": 2,
+    "total_count": 3,
+    "total_pages": 2
+  }
+}

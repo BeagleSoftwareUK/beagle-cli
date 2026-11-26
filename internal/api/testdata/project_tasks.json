@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "assigned_to": {
+        "id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+        "name": "Example Name"
+      },
+      "assigned_to_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+      "blocked": false,
+      "completed": false,
+      "completed_at": null,
+      "customer": {
+        "id": "01a1ee86-4813-769e-86ae-a1be006ad455",
+        "name": "Example Trading Ltd"
+      },
+      "customer_id": "01a1ee86-4813-769e-86ae-a1be006ad455",
+      "description": "An example description.",
+      "due_date": "2026-11-18",
+      "due_time": null,
+      "id": "01a1eea6-2aa3-772b-9f54-fdbefb878e90",
+      "inserted_at": "2026-11-18T12:33:49Z",
+      "lock_version": 2,
+      "name": "Example Name",
+      "owner": {
+        "id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+        "name": "Example Name"
+      },
+      "owner_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+      "pinned": false,
+      "priority": true,
+      "project_id": null,
+      "project_phase_id": null,
+      "reminder_at": null,
+      "source_id": "01a1eea6-2a5a-76b7-9f65-c853f9d7f16a",
+      "source_type": "lead",
+      "start_date": null,
+      "status": "todo",
+      "task_number": "TSK-00001",
+      "updated_at": "2026-11-18T12:33:55Z"
+    }
+  ],
+  "truncated": false
+}

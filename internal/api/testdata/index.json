@@ -1,0 +1,67 @@
+{
+  "contacts": {
+    "method": "get",
+    "path": "/contacts",
+    "status": 200
+  },
+  "customer": {
+    "method": "get",
+    "path": "/customers/{id}",
+    "status": 200
+  },
+  "customers": {
+    "method": "get",
+    "path": "/customers",
+    "status": 200
+  },
+  "me": {
+    "method": "get",
+    "path": "/me",
+    "status": 200
+  },
+  "meta": {
+    "method": "get",
+    "path": "/meta",
+    "status": 200
+  },
+  "notes": {
+    "method": "get",
+    "path": "/notes",
+    "status": 200
+  },
+  "project": {
+    "method": "get",
+    "path": "/projects/{id}",
+    "status": 200
+  },
+  "project_tasks": {
+    "method": "get",
+    "path": "/projects/{id}/tasks",
+    "status": 200
+  },
+  "projects": {
+    "method": "get",
+    "path": "/projects",
+    "status": 200
+  },
+  "search": {
+    "method": "get",
+    "path": "/search",
+    "status": 200
+  },
+  "task": {
+    "method": "get",
+    "path": "/tasks/{id}",
+    "status": 200
+  },
+  "tasks": {
+    "method": "get",
+    "path": "/tasks",
+    "status": 200
+  },
+  "time_entries": {
+    "method": "get",
+    "path": "/time_entries",
+    "status": 200
+  }
+}

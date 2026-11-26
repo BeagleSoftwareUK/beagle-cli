@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "entity": "project",
+      "results": [
+        {
+          "id": "01a212c9-1759-7c32-adf8-fea26d4effbe",
+          "subtitle": "Example detail",
+          "title": "Example title"
+        }
+      ]
+    }
+  ],
+  "min_length": 2
+}

@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "account_owner_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+      "active": true,
+      "address": "1 Example Street",
+      "anonymised": false,
+      "business_name": "Example Trading Ltd",
+      "country": "United Kingdom",
+      "county": "Exampleshire",
+      "email": "person@example.com",
+      "id": "01a1ee90-ec43-784c-ac3f-5981f4c8a027",
+      "inserted_at": "2026-11-18T12:10:37Z",
+      "lock_version": 4,
+      "mobile": "07700 900000",
+      "name": null,
+      "postcode": "EX1 1EX",
+      "telephone": "01632 960000",
+      "updated_at": "2026-11-18T12:11:31Z",
+      "website": "https://example.com"
+    },
+    {
+      "account_owner_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+      "active": true,
+      "address": "1 Example Street",
+      "anonymised": false,
+      "business_name": "Example Trading Ltd",
+      "country": "United Kingdom",
+      "county": null,
+      "email": "person@example.com",
+      "id": "01a1ee86-4813-769e-86ae-a1be006ad455",
+      "inserted_at": "2026-11-18T11:59:00Z",
+      "lock_version": 9,
+      "mobile": "07700 900000",
+      "name": null,
+      "postcode": "EX1 1EX",
+      "telephone": "01632 960000",
+      "updated_at": "2026-11-21T11:27:58Z",
+      "website": "https://example.com"
+    }
+  ],
+  "pagination": {
+    "current_page": 1,
+    "has_next_page": false,
+    "has_previous_page": false,
+    "page_size": 2,
+    "total_count": 2,
+    "total_pages": 1
+  }
+}

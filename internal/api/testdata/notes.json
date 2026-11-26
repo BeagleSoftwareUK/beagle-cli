@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "author_contact": null,
+      "content": "An example note.",
+      "created_by": {
+        "id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+        "name": "Example Name"
+      },
+      "created_by_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+      "customer_id": "01a1ee90-ec43-784c-ac3f-5981f4c8a027",
+      "customer_visible": false,
+      "emailed_at": null,
+      "follow_up_completed_at": null,
+      "id": "01a216de-5bcd-7d86-80a5-d5baa1c9a7b6",
+      "inserted_at": "2026-11-26T08:00:00Z",
+      "next_follow_up_date": null,
+      "next_follow_up_time": null,
+      "pinned": false,
+      "project_id": null,
+      "service_case_id": null,
+      "source": "staff",
+      "supplier_id": null,
+      "updated_at": "2026-11-26T08:00:00Z",
+      "visibility": "internal"
+    }
+  ]
+}

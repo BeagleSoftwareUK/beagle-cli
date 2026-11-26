@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "blocked": false,
+      "blocker_reason": null,
+      "completed_at": null,
+      "customer": null,
+      "customer_id": null,
+      "id": "01a212c9-1759-7c32-adf8-fea26d4effbe",
+      "inserted_at": "2026-11-25T12:58:18Z",
+      "name": "Example Name",
+      "owner": null,
+      "owner_id": null,
+      "reference": "PR-00001",
+      "start_date": null,
+      "status": "draft",
+      "summary": null,
+      "target_date": null,
+      "updated_at": "2026-11-25T13:22:54Z",
+      "visibility": "restricted",
+      "waiting_on": null
+    }
+  ],
+  "pagination": {
+    "current_page": 1,
+    "has_next_page": false,
+    "has_previous_page": false,
+    "page_size": 2,
+    "total_count": 1,
+    "total_pages": 1
+  }
+}

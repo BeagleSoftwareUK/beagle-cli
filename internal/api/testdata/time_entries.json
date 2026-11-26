@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "beagle": {
+        "id": "01a212c9-1759-7c32-adf8-000000000003",
+        "name": "Example Name"
+      },
+      "billable": true,
+      "entry_date": "2026-11-25",
+      "id": "01a212c9-1759-7c32-adf8-000000000002",
+      "inserted_at": "2026-11-25T10:00:00Z",
+      "minutes": 90,
+      "note": "An example note.",
+      "project": {
+        "id": "01a212c9-1759-7c32-adf8-fea26d4effbe",
+        "name": "Example Name",
+        "reference": "PR-00001"
+      },
+      "project_id": "01a212c9-1759-7c32-adf8-fea26d4effbe",
+      "project_phase_id": null,
+      "task": null,
+      "task_id": null,
+      "updated_at": "2026-11-25T10:00:00Z"
+    }
+  ]
+}

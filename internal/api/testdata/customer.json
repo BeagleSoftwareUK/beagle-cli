@@ -1,0 +1,21 @@
+{
+  "data": {
+    "account_owner_id": "01a1ee82-ea32-7d58-bb9e-432760e2b42f",
+    "active": true,
+    "address": "1 Example Street",
+    "anonymised": false,
+    "business_name": "Example Trading Ltd",
+    "country": "United Kingdom",
+    "county": "Exampleshire",
+    "email": "person@example.com",
+    "id": "01a1ee90-ec43-784c-ac3f-5981f4c8a027",
+    "inserted_at": "2026-11-18T12:10:37Z",
+    "lock_version": 4,
+    "mobile": "07700 900000",
+    "name": null,
+    "postcode": "EX1 1EX",
+    "telephone": "01632 960000",
+    "updated_at": "2026-11-18T12:11:31Z",
+    "website": "https://example.com"
+  }
+}
