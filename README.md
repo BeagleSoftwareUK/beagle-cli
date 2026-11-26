@@ -11,6 +11,13 @@ There are no published builds yet. With Go 1.26 or later:
 go install github.com/BeagleSoftwareUK/beagle-cli/cmd/beagle@latest
 ```
 
+That puts `beagle` in `~/go/bin`. If your shell answers `command not found`,
+add that folder to your `PATH` (for zsh, in `~/.zshrc`) and open a new terminal:
+
+```sh
+export PATH="$HOME/go/bin:$PATH"
+```
+
 ## Sign in
 
 ```sh
