@@ -407,22 +407,29 @@ func (a *App) doctor(ctx context.Context) error {
 }
 
 // olderThan compares dotted versions number by number. A part that is not a
-// number counts as zero.
+// number counts as zero. With the numbers equal, a pre-release ("1.3.0-rc.1")
+// is older than the release it leads to ("1.3.0").
 func olderThan(have, want string) bool {
-	h, w := strings.Split(strings.TrimPrefix(have, "v"), "."), strings.Split(strings.TrimPrefix(want, "v"), ".")
-	for i := 0; i < len(h) || i < len(w); i++ {
+	haveNums, havePre := splitVersion(have)
+	wantNums, wantPre := splitVersion(want)
+	for i := 0; i < len(haveNums) || i < len(wantNums); i++ {
 		var a, b int
-		if i < len(h) {
-			a, _ = strconv.Atoi(leadingDigits(h[i]))
+		if i < len(haveNums) {
+			a, _ = strconv.Atoi(leadingDigits(haveNums[i]))
 		}
-		if i < len(w) {
-			b, _ = strconv.Atoi(leadingDigits(w[i]))
+		if i < len(wantNums) {
+			b, _ = strconv.Atoi(leadingDigits(wantNums[i]))
 		}
 		if a != b {
 			return a < b
 		}
 	}
-	return false
+	return havePre && !wantPre
+}
+
+func splitVersion(v string) (numbers []string, prerelease bool) {
+	v, _, prerelease = strings.Cut(strings.TrimPrefix(v, "v"), "-")
+	return strings.Split(v, "."), prerelease
 }
 
 func leadingDigits(s string) string {

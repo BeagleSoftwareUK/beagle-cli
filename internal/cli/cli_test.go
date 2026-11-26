@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,6 +24,8 @@ import (
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/api"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/auth"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/config"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/upgrade"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/version"
 )
 
 // world is a fake Beagle CRM plus a private config directory signed in to it.
@@ -610,7 +615,10 @@ func TestOlderThan(t *testing.T) {
 		older      bool
 	}{
 		{"0.1.0", "0.2.0", true}, {"0.2.0", "0.2.0", false}, {"0.10.0", "0.9.0", false},
-		{"v1.0.0", "1.0.1", true}, {"1.2", "1.2.0", false}, {"0.3.0-rc1", "0.3.0", false},
+		{"v1.0.0", "1.0.1", true}, {"1.2", "1.2.0", false},
+		// A pre-release comes before its release, and after the one before.
+		{"0.3.0-rc1", "0.3.0", true}, {"0.3.0", "0.3.0-rc1", false}, {"0.3.0-rc.1", "0.3.0-rc.2", false},
+		{"0.2.9", "0.3.0-rc1", true}, {"0.3.1-rc1", "0.3.0", false},
 	}
 	for _, tc := range cases {
 		if got := olderThan(tc.have, tc.want); got != tc.older {
@@ -776,5 +784,159 @@ func TestTUIStartsSignedInOnATerminalOnly(t *testing.T) {
 	w.store.Delete(w.srv.URL)
 	if code, _, _ := w.runWith(setup, "tui"); code != ExitSignedOut || started.Beagle.Email != "" {
 		t.Errorf("signed out: code=%d", code)
+	}
+}
+
+// releases serves one published version of beagle and returns an updater
+// pointed at it, for a binary in a fresh folder.
+func releases(t *testing.T, latest string) func() (*upgrade.Updater, error) {
+	t.Helper()
+	var archive bytes.Buffer
+	gz := gzip.NewWriter(&archive)
+	tw := tar.NewWriter(gz)
+	tw.WriteHeader(&tar.Header{Name: "beagle", Mode: 0o755, Size: 9, Typeflag: tar.TypeReg})
+	tw.Write([]byte("new build"))
+	tw.Close()
+	gz.Close()
+	sum := sha256.Sum256(archive.Bytes())
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/" + upgrade.Repo + "/releases/latest":
+			fmt.Fprintf(w, `{"tag_name":"v%s","assets":[{"name":"beagle_linux_amd64.tar.gz","browser_download_url":"%s/a"},{"name":"checksums.txt","browser_download_url":"%s/s"}]}`, latest, srv.URL, srv.URL)
+		case "/a":
+			w.Write(archive.Bytes())
+		case "/s":
+			fmt.Fprintf(w, "%x  beagle_linux_amd64.tar.gz\n", sum)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	exe := filepath.Join(t.TempDir(), "beagle")
+	os.WriteFile(exe, []byte("old build"), 0o755)
+	return func() (*upgrade.Updater, error) {
+		return &upgrade.Updater{API: srv.URL, GOOS: "linux", GOARCH: "amd64", Exe: exe}, nil
+	}
+}
+
+func runningVersion(t *testing.T, v string) {
+	t.Helper()
+	was := version.Version
+	version.Version = v
+	t.Cleanup(func() { version.Version = was })
+}
+
+func TestUpgrade(t *testing.T) {
+	w := newWorld(t)
+	runningVersion(t, "1.2.0")
+	updater := releases(t, "1.3.0")
+	u, _ := updater()
+	with := func(a *App) { a.NewUpdater = updater }
+
+	// --check says so and changes nothing.
+	code, out, _ := w.runWith(with, "upgrade", "--check")
+	if code != ExitOK || !strings.Contains(out, "beagle 1.3.0 is available (this is 1.2.0)") {
+		t.Fatalf("check: code=%d out=%s", code, out)
+	}
+	// A script reads the answer without comparing versions itself.
+	_, out, _ = w.runWith(with, "upgrade", "--check", "--json")
+	var checked map[string]any
+	json.Unmarshal([]byte(out), &checked)
+	if checked["available"] != true || checked["upgraded"] != false {
+		t.Fatalf("check --json: %s", out)
+	}
+	if b, _ := os.ReadFile(u.Exe); string(b) != "old build" {
+		t.Fatal("--check replaced the binary")
+	}
+
+	code, out, errOut := w.runWith(with, "upgrade")
+	if code != ExitOK || !strings.Contains(out, "Upgraded from 1.2.0 to 1.3.0.") {
+		t.Fatalf("upgrade: code=%d out=%s err=%s", code, out, errOut)
+	}
+	if b, _ := os.ReadFile(u.Exe); string(b) != "new build" {
+		t.Errorf("the binary is %q", b)
+	}
+
+	code, out, _ = w.runWith(with, "upgrade", "--rollback")
+	if b, _ := os.ReadFile(u.Exe); code != ExitOK || string(b) != "old build" {
+		t.Errorf("rollback: code=%d out=%s binary=%q", code, out, b)
+	}
+	// It needs no sign-in and never calls the CRM.
+	if len(w.seen) != 0 {
+		t.Errorf("the CRM was called: %+v", w.seen)
+	}
+}
+
+func TestUpgradeWhenAlreadyNewest(t *testing.T) {
+	w := newWorld(t)
+	updater := releases(t, "1.3.0")
+	u, _ := updater()
+	for _, running := range []string{"1.3.0", "1.10.0"} { // 1.10 is newer than 1.3, not older
+		runningVersion(t, running)
+		code, out, _ := w.runWith(func(a *App) { a.NewUpdater = updater }, "upgrade", "--json")
+		var got map[string]any
+		json.Unmarshal([]byte(out), &got)
+		if code != ExitOK || got["upgraded"] != false || got["available"] != false || got["latest"] != "1.3.0" {
+			t.Errorf("%s: code=%d out=%s", running, code, out)
+		}
+		if b, _ := os.ReadFile(u.Exe); string(b) != "old build" {
+			t.Errorf("%s: the binary was replaced", running)
+		}
+	}
+}
+
+func TestUpgradeRefusals(t *testing.T) {
+	w := newWorld(t)
+	runningVersion(t, "1.2.0")
+	updater := releases(t, "1.3.0")
+
+	code, _, errOut := w.runWith(func(a *App) { a.NewUpdater = updater }, "upgrade", "--rollback")
+	if code != ExitUsage || !strings.Contains(errOut, "no earlier version") {
+		t.Errorf("rollback with no backup: code=%d err=%s", code, errOut)
+	}
+	code, _, _ = w.runWith(func(a *App) { a.NewUpdater = updater }, "upgrade", "--check", "--rollback")
+	if code != ExitUsage {
+		t.Errorf("--check --rollback: code=%d", code)
+	}
+
+	brewed := func() (*upgrade.Updater, error) {
+		u, _ := updater()
+		u.Exe = "/opt/homebrew/Cellar/beagle/1.2.0/bin/beagle"
+		return u, nil
+	}
+	code, _, errOut = w.runWith(func(a *App) { a.NewUpdater = brewed }, "upgrade")
+	if code == ExitOK || !strings.Contains(errOut, "brew upgrade beagle") {
+		t.Errorf("homebrew: code=%d err=%s", code, errOut)
+	}
+	// --check still answers for a Homebrew install.
+	code, out, _ := w.runWith(func(a *App) { a.NewUpdater = brewed }, "upgrade", "--check")
+	if code != ExitOK || !strings.Contains(out, "1.3.0 is available") {
+		t.Errorf("homebrew --check: code=%d out=%s", code, out)
+	}
+}
+
+func TestUpgradeExitCodesTellAScriptWhetherToTryAgain(t *testing.T) {
+	w := newWorld(t)
+	runningVersion(t, "1.2.0")
+	answering := func(status int) func(*App) {
+		srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(status) }))
+		t.Cleanup(srv.Close)
+		return func(a *App) {
+			a.NewUpdater = func() (*upgrade.Updater, error) {
+				return &upgrade.Updater{API: srv.URL, GOOS: "linux", GOARCH: "amd64", Exe: filepath.Join(t.TempDir(), "beagle")}, nil
+			}
+		}
+	}
+	if code, _, errOut := w.runWith(answering(http.StatusTooManyRequests), "upgrade", "--check"); code != ExitRateLimited {
+		t.Errorf("rate limited: code=%d err=%s", code, errOut)
+	}
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	offline := func(a *App) {
+		a.NewUpdater = func() (*upgrade.Updater, error) { return &upgrade.Updater{API: gone.URL}, nil }
+	}
+	if code, _, errOut := w.runWith(offline, "upgrade", "--check"); code != ExitNetwork {
+		t.Errorf("offline: code=%d err=%s", code, errOut)
 	}
 }

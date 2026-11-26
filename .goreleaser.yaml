@@ -1,0 +1,45 @@
+# Release builds. A tag `v1.2.3` pushed to GitHub runs this (see
+# .github/workflows/release.yml). Try it locally with:
+#   go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean
+version: 2
+project_name: beagle
+
+builds:
+  - main: ./cmd/beagle
+    binary: beagle
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/BeagleSoftwareUK/beagle-cli/internal/version.Version={{ .Version }}
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - { goos: windows, goarch: arm64 }
+
+archives:
+  # No version in the name, so that …/releases/latest/download/<name> always
+  # works. The install scripts and `beagle upgrade` rely on these names.
+  - name_template: "beagle_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+release:
+  # A tag like v1.3.0-rc.1 is published as a pre-release, which GitHub does
+  # not serve as "latest": the install scripts and `beagle upgrade` skip it.
+  prerelease: auto
+  extra_files:
+    - glob: ./install.sh
+    - glob: ./install.ps1
+
+changelog:
+  use: github-native
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"

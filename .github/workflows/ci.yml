@@ -26,3 +26,77 @@ jobs:
       - run: go vet ./...
       - run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
       - run: go test -race ./...
+
+  # A trial release, then each install script run against it on its own
+  # system: the archives, the checksums and the scripts are tested together.
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+          retention-days: 3
+
+  install:
+    needs: snapshot
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      BEAGLE_RELEASE_URL: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot
+          path: release
+      - name: Install on macOS or Linux
+        if: runner.os != 'Windows'
+        run: |
+          (cd release && python3 -m http.server 8765 --bind 127.0.0.1 &)
+          sleep 2
+          BEAGLE_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh
+          "$RUNNER_TEMP/bin/beagle" --version | grep snapshot
+          "$RUNNER_TEMP/bin/beagle" upgrade --help
+          # A damaged download installs nothing.
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          printf x >> "release/beagle_${os}_${arch}.tar.gz"
+          if BEAGLE_INSTALL_DIR="$RUNNER_TEMP/bad" sh install.sh; then exit 1; fi
+          test ! -e "$RUNNER_TEMP/bad/beagle"
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1' -WorkingDirectory release
+          Start-Sleep -Seconds 3
+          $env:BEAGLE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
+          ./install.ps1
+          $v = & (Join-Path $env:BEAGLE_INSTALL_DIR 'beagle.exe') --version
+          if ($v -notmatch 'snapshot') { throw "unexpected version: $v" }
+          # A second run replaces the first and keeps it as .old.
+          ./install.ps1
+          if (-not (Test-Path (Join-Path $env:BEAGLE_INSTALL_DIR 'beagle.exe.old'))) { throw 'no .old kept' }
+          # A damaged download installs nothing.
+          Add-Content -Path release/beagle_windows_amd64.zip -Value 'x'
+          $env:BEAGLE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bad'
+          $failed = $false
+          try { ./install.ps1 } catch { $failed = $true }
+          if (-not $failed) { throw 'a damaged download was installed' }
+          if (Test-Path (Join-Path $env:BEAGLE_INSTALL_DIR 'beagle.exe')) { throw 'beagle.exe exists' }

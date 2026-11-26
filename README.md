@@ -5,7 +5,29 @@ projects, add tasks and notes, and log time, by hand or from a script.
 
 ## Install
 
-There are no published builds yet. With Go 1.26 or later:
+**macOS and Linux**
+
+```sh
+curl -fsSL https://beaglecrm.uk/install-cli | sh
+```
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://beaglecrm.uk/install-cli.ps1 | iex
+```
+
+Either one downloads the newest build for your machine from this repository's
+[releases](https://github.com/BeagleSoftwareUK/beagle-cli/releases), checks it
+against the release's SHA-256 checksum, and installs it for your user only: no
+`sudo`, no administrator prompt. On macOS and Linux it goes in `~/.local/bin`;
+if that folder is not on your `PATH` the script tells you the line to add.
+
+To read a script before running it, open
+[install.sh](install.sh) or [install.ps1](install.ps1). You can also download
+an archive from the releases page and put `beagle` anywhere on your `PATH`.
+
+**With Go** 1.26 or later:
 
 ```sh
 go install github.com/BeagleSoftwareUK/beagle-cli/cmd/beagle@latest
@@ -17,6 +39,29 @@ add that folder to your `PATH` (for zsh, in `~/.zshrc`) and open a new terminal:
 ```sh
 export PATH="$HOME/go/bin:$PATH"
 ```
+
+### Upgrading
+
+```sh
+beagle upgrade            # install the newest version
+beagle upgrade --check    # only say whether there is one
+beagle upgrade --rollback # go back to the version the last upgrade replaced
+```
+
+The download is checked against its published checksum before anything is
+replaced, and the version it replaces is kept beside it as `beagle.old`.
+
+### Unsigned builds
+
+The builds are not yet signed by Apple or Microsoft.
+
+- **Windows:** if you download the `.zip` in a browser, SmartScreen may say
+  "Windows protected your PC" the first time you run `beagle.exe`. Choose
+  **More info**, then **Run anyway**. The install script above avoids the
+  browser download.
+- **macOS:** a build downloaded in a browser is quarantined and Gatekeeper will
+  refuse it. Use the install script, or clear the flag yourself with
+  `xattr -d com.apple.quarantine ./beagle`.
 
 ## Sign in
 
@@ -134,6 +179,22 @@ addresses are accepted, except on this machine.
 ```sh
 go test ./...
 go vet ./...
+```
+
+### Releasing
+
+Push a tag and GitHub Actions does the rest: it builds every platform with
+[GoReleaser](https://goreleaser.com) and publishes the archives,
+`checksums.txt` and the install scripts as a release.
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+To see what a release would contain without publishing anything:
+
+```sh
+go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean
 ```
 
 `internal/api/testdata` holds recorded answers from a Beagle CRM server, with

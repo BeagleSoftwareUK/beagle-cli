@@ -18,6 +18,7 @@ import (
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/config"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/output"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/tui"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/upgrade"
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/version"
 )
 
@@ -35,7 +36,7 @@ const (
 )
 
 // App carries what every command needs. Fields are filled on first use so
-// that `beagle version` touches neither the keychain nor the network.
+// that `beagle --version` touches neither the keychain nor the network.
 type App struct {
 	Out io.Writer
 	Err io.Writer
@@ -48,6 +49,7 @@ type App struct {
 	NewStore    func(config.Config) (auth.Store, error)
 	RunTUI      func(ctx context.Context, client *api.Client, host string, me api.Me) error
 	IsTerminal  func() bool
+	NewUpdater  func() (*upgrade.Updater, error)
 
 	cfg     config.Config
 	loaded  bool
@@ -128,7 +130,7 @@ func (a *App) API() (*api.Client, error) {
 
 // NewRoot builds the command tree.
 func NewRoot(out, errOut io.Writer) (*cobra.Command, *App) {
-	app := &App{Out: out, Err: errOut, OpenBrowser: auth.OpenBrowser, NewStore: auth.NewStore, RunTUI: tui.Run, IsTerminal: tui.HasTerminal}
+	app := &App{Out: out, Err: errOut, OpenBrowser: auth.OpenBrowser, NewStore: auth.NewStore, RunTUI: tui.Run, IsTerminal: tui.HasTerminal, NewUpdater: newUpdater}
 
 	root := &cobra.Command{
 		Use:           "beagle",
@@ -148,7 +150,7 @@ func NewRoot(out, errOut io.Writer) (*cobra.Command, *App) {
 		app.loginCmd(), app.logoutCmd(), app.whoamiCmd(), app.orgCmd(),
 		app.setupCmd(), app.doctorCmd(),
 		app.customersCmd(), app.contactsCmd(), app.projectsCmd(), app.tasksCmd(),
-		app.notesCmd(), app.timeCmd(), app.searchCmd(), app.tuiCmd(),
+		app.notesCmd(), app.timeCmd(), app.searchCmd(), app.tuiCmd(), app.upgradeCmd(),
 	)
 	return root, app
 }
@@ -236,8 +238,10 @@ func classify(err error) (code int, message, hint string) {
 	case errors.As(err, &keyErr):
 		return ExitError, text,
 			"On a machine with no keychain, `beagle login --insecure-storage` keeps the session in a plain file instead."
-	case errors.As(err, &netErr):
+	case errors.As(err, &netErr), errors.Is(err, upgrade.ErrUnreachable):
 		return ExitNetwork, text, ""
+	case errors.Is(err, upgrade.ErrRateLimited):
+		return ExitRateLimited, text, ""
 	case errors.As(err, &usage):
 		return ExitUsage, text, ""
 	case errors.As(err, &apiErr):
