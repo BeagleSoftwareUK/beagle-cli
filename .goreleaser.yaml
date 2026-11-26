@@ -53,7 +53,7 @@ homebrew_casks:
     repository:
       owner: BeagleSoftwareUK
       name: homebrew-tap
-      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
     # The builds are not signed by Apple yet, so clear the quarantine flag
     # Homebrew sets, or Gatekeeper refuses to run the binary.
     hooks:
@@ -73,7 +73,7 @@ scoops:
     repository:
       owner: BeagleSoftwareUK
       name: scoop-bucket
-      token: '{{ index .Env "TAP_GITHUB_TOKEN" }}'
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
 
 changelog:
   use: github-native
