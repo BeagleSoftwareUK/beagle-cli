@@ -242,7 +242,7 @@ func TestEveryLineFitsTheWindow(t *testing.T) {
 	h := start(t)
 	for _, size := range [][2]int{{110, 30}, {60, 12}, {200, 50}} {
 		h.send(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
-		for _, keys := range [][]string{{"1"}, {"2"}, {"enter"}, {"tab"}, {"?"}, {"esc", "/"}, {"esc", "3", "enter", "n"}, {"esc"}} {
+		for _, keys := range [][]string{{"1"}, {"2"}, {"enter"}, {"tab"}, {"?"}, {"esc", "/"}, {"esc", "3", "enter", "n"}, {"esc"}, {"5"}, {"enter"}} {
 			h.press(keys...)
 			lines := strings.Split(h.screen(), "\n")
 			if len(lines) != size[1] {
@@ -254,6 +254,55 @@ func TestEveryLineFitsTheWindow(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestHomeGreetsYouUnderTheLogoWhenThereIsRoom(t *testing.T) {
+	h := start(t)
+	h.m.now = func() time.Time { return time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC) }
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 30})
+	h.sees(logo[0], "Beagle CRM", "Good morning, Example", "1 overdue", "0 due today")
+
+	// A short window keeps its lines for the tasks.
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 16})
+	h.seesNot("Good morning")
+	h.sees("TSK-00001")
+}
+
+func TestACustomerIsShownAtAGlanceBesideTheList(t *testing.T) {
+	h := start(t)
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 30})
+	h.press("2")
+	// The mobile number and the website are on the card, not in the list.
+	h.sees("ET  Example Trading Ltd", "● Active", "MOBILE", "07700 900000", "https://example.com")
+
+	h.send(tea.WindowSizeMsg{Width: 90, Height: 30})
+	h.seesNot("MOBILE")
+	h.sees("Example Trading Ltd")
+
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 30})
+	h.press("enter")
+	h.sees("mobile 07700 900000", "address 1 Example Street", "Contacts 2")
+}
+
+func TestContactsAreAListAndAPersonOpens(t *testing.T) {
+	h := start(t)
+	h.fixture("GET /api/v1/contacts", "contacts")
+	h.press("5")
+	h.sees("Contacts", "NAME", "AE  Alex Example", "Example Trading Ltd", "Manager")
+
+	h.press("enter")
+	h.sees("Contacts › Alex Example", "Mobile", "07700 900000", "Customer")
+	// From the person to the company they work for.
+	h.press("G", "enter")
+	h.sees("Contacts › Alex Example › Example Trading Ltd")
+	h.last("GET", "/api/v1/customers/"+customerID)
+
+	h.press("esc", "esc", "f")
+	h.typeText("alex")
+	h.press("enter")
+	if q := h.last("GET", "/api/v1/contacts").Query; !strings.Contains(q, "search=alex") {
+		t.Errorf("contacts query = %q", q)
 	}
 }
 

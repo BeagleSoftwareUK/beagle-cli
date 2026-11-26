@@ -15,6 +15,8 @@ import (
 type row struct {
 	cells []string
 	data  any
+	// badge is the name whose initials lead the row, in a list with faces.
+	badge string
 	// keepSpaces leaves the text as written (a line of a note or description).
 	keepSpaces bool
 }
@@ -37,6 +39,10 @@ type pane struct {
 	// serverSearch sends the filter to the server instead of narrowing the
 	// rows already loaded.
 	serverSearch bool
+	// faces leads each row with the initials of its badge.
+	faces bool
+	// glance is the card for a row, shown beside the list when there is room.
+	glance func(r row) (card, bool)
 
 	rows    []row
 	cursor  int
@@ -187,20 +193,27 @@ func (p *pane) view(st styles, width, height int) string {
 	if height < 2 {
 		height = 2
 	}
+	// Two columns at the left for the cursor's bar, and five for a face.
+	indent := 2
+	if p.faces {
+		indent += 5
+	}
+	margin := strings.Repeat(" ", indent)
+	width = max(1, width-indent)
 	widths := p.widths(width)
-	lines := []string{st.header.Render(p.line(widths, titles(p.cols)))}
+	lines := []string{margin + st.header.Render(p.line(widths, titles(p.cols)))}
 
 	rows := p.visible()
 	body := height - 1
 	switch {
 	case p.err != nil:
-		lines = append(lines, st.bad.Render(ansi.Truncate(errText(p.err), width, "…")))
+		lines = append(lines, "  "+st.bad.Render(ansi.Truncate(errText(p.err), width, "…")))
 	case len(rows) == 0 && (p.loading || (!p.loaded && p.fetch != nil)):
-		lines = append(lines, st.dim.Render("Loading…"))
+		lines = append(lines, "  "+st.dim.Render("Loading…"))
 	case len(rows) == 0 && p.filter != "":
-		lines = append(lines, st.dim.Render("Nothing matches “"+p.filter+"”."))
+		lines = append(lines, "  "+st.dim.Render(ansi.Truncate("Nothing matches “"+p.filter+"”.", width, "…")))
 	case len(rows) == 0:
-		lines = append(lines, st.dim.Render("Nothing here."))
+		lines = append(lines, "  "+st.dim.Render("Nothing here."))
 	}
 	if p.err == nil && len(rows) > 0 {
 		// Keep the cursor on screen.
@@ -215,8 +228,18 @@ func (p *pane) view(st styles, width, height int) string {
 			if rows[i].keepSpaces && len(rows[i].cells) == 1 {
 				line = ansi.Truncate(strings.ReplaceAll(output.Clean(rows[i].cells[0]), "\t", "    "), width, "…")
 			}
+			face := ""
+			if p.faces {
+				name := rows[i].badge
+				if name == "" && len(rows[i].cells) > 0 {
+					name = rows[i].cells[0]
+				}
+				face = st.avatar(name).Render(" "+pad(initials(name), 2)+" ") + " "
+			}
 			if i == p.cursor {
-				line = st.selected.Render(pad(line, width))
+				line = st.cursor.Render("▌") + " " + face + st.selected.Render(pad(line, width))
+			} else {
+				line = "  " + face + line
 			}
 			lines = append(lines, line)
 		}
@@ -238,7 +261,8 @@ func titles(cols []column) []string {
 // widths shares the line between the columns. A column that does not fit is
 // hidden (width -1), from the right, and never the one that stretches.
 func (p *pane) widths(total int) []int {
-	const minFlex = 12
+	// The stretching column is the name: keep it readable before the others.
+	const minFlex = 24
 	out := make([]int, len(p.cols))
 	for i, c := range p.cols {
 		out[i] = c.width

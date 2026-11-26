@@ -30,10 +30,14 @@ type screen struct {
 	tab   int
 
 	// A record screen loads its record, then fill puts it on the screen.
-	fetch   func(ctx context.Context) (any, error)
-	fill    func(s *screen, record any)
-	record  any
-	head    []string
+	fetch  func(ctx context.Context) (any, error)
+	fill   func(s *screen, record any)
+	record any
+	head   []string
+	// card replaces head for a record that has a face: a customer, a contact.
+	card *card
+	// hero puts the logo and a greeting above the list.
+	hero    bool
 	loading bool
 	err     error
 }
@@ -153,6 +157,65 @@ func customerRow(c api.Customer) row {
 
 var customerCols = []column{{"CUSTOMER", 0}, {"EMAIL", 30}, {"PHONE", 16}, {"POSTCODE", 9}}
 
+func customerCard(c api.Customer) card {
+	out := card{
+		title: customerName(c),
+		fields: []detail{
+			{"email", str(c.Email)},
+			{"phone", str(c.Telephone)},
+			{"mobile", str(c.Mobile)},
+			{"web", str(c.Website)},
+			{"address", joinNonEmpty(", ", oneLine(str(c.Address)), str(c.County), str(c.Postcode), str(c.Country))},
+		},
+	}
+	if c.Active != nil {
+		out.tag, out.tagGood = "Inactive", *c.Active
+		if *c.Active {
+			out.tag = "Active"
+		}
+	}
+	return out
+}
+
+func glanceCustomer(r row) (card, bool) {
+	c, ok := r.data.(api.Customer)
+	return customerCard(c), ok
+}
+
+func contactName(k api.Contact) string {
+	return strings.TrimSpace(str(k.FirstName) + " " + str(k.LastName))
+}
+
+func contactCard(k api.Contact) card {
+	return card{
+		title:    contactName(k),
+		subtitle: joinNonEmpty(" · ", str(k.JobTitle), refName(k.Customer)),
+		fields: []detail{
+			{"email", str(k.PrimaryEmail)},
+			{"phone", str(k.PrimaryPhone)},
+			{"mobile", str(k.MobilePhone)},
+		},
+	}
+}
+
+func glanceContact(r row) (card, bool) {
+	k, ok := r.data.(api.Contact)
+	return contactCard(k), ok
+}
+
+func contactPhone(k api.Contact) string {
+	if phone := str(k.PrimaryPhone); phone != "" {
+		return phone
+	}
+	return str(k.MobilePhone)
+}
+
+var contactCols = []column{{"NAME", 0}, {"CUSTOMER", 26}, {"JOB TITLE", 22}, {"EMAIL", 30}, {"PHONE", 16}}
+
+func contactRow(k api.Contact) row {
+	return row{cells: []string{contactName(k), refName(k.Customer), str(k.JobTitle), str(k.PrimaryEmail), contactPhone(k)}, data: k}
+}
+
 func projectRow(p api.Project) row {
 	status := strings.ReplaceAll(p.Status, "_", " ")
 	if p.Blocked {
@@ -205,15 +268,25 @@ func homeScreen(c *api.Client) *screen {
 			return rows, false, nil
 		},
 	}
-	return &screen{title: "Home", panes: []*pane{agenda}}
+	return &screen{title: "Home", hero: true, panes: []*pane{agenda}}
 }
 
 func customersScreen(c *api.Client) *screen {
 	return &screen{title: "Customers", panes: []*pane{{
-		name: "Customers", cols: customerCols, serverSearch: true,
+		name: "Customers", cols: customerCols, serverSearch: true, faces: true, glance: glanceCustomer,
 		fetch: func(ctx context.Context, page int, search string) ([]row, bool, error) {
 			got, err := c.Customers(ctx, listOptions(page, search, nil))
 			return paged(got, err, customerRow)
+		},
+	}}}
+}
+
+func contactsScreen(c *api.Client) *screen {
+	return &screen{title: "Contacts", panes: []*pane{{
+		name: "Contacts", cols: contactCols, serverSearch: true, faces: true, glance: glanceContact,
+		fetch: func(ctx context.Context, page int, search string) ([]row, bool, error) {
+			got, err := c.Contacts(ctx, listOptions(page, search, nil))
+			return paged(got, err, contactRow)
 		},
 	}}}
 }
@@ -256,23 +329,16 @@ func customerScreen(c *api.Client, id, title string) *screen {
 		fill: func(s *screen, record any) {
 			cust := record.(api.Customer)
 			s.title = customerName(cust)
-			s.head = []string{
-				customerName(cust),
-				joinNonEmpty(" · ", str(cust.Email), str(cust.Telephone), str(cust.Mobile), str(cust.Website)),
-				joinNonEmpty(", ", oneLine(str(cust.Address)), str(cust.County), str(cust.Postcode)),
-			}
+			face := customerCard(cust)
+			s.card = &face
 		},
 		panes: []*pane{
 			{name: "Contacts", cols: []column{{"NAME", 0}, {"JOB TITLE", 24}, {"EMAIL", 30}, {"PHONE", 16}},
+				faces: true, glance: glanceContact,
 				fetch: func(ctx context.Context, _ int, _ string) ([]row, bool, error) {
 					got, err := c.CustomerContacts(ctx, id)
 					return paged(got, err, func(k api.Contact) row {
-						phone := str(k.PrimaryPhone)
-						if phone == "" {
-							phone = str(k.MobilePhone)
-						}
-						name := strings.TrimSpace(str(k.FirstName) + " " + str(k.LastName))
-						return row{cells: []string{name, str(k.JobTitle), str(k.PrimaryEmail), phone}, data: k}
+						return row{cells: []string{contactName(k), str(k.JobTitle), str(k.PrimaryEmail), contactPhone(k)}, data: k}
 					})
 				}},
 			{name: "Projects", cols: projectCols,
@@ -288,6 +354,27 @@ func customerScreen(c *api.Client, id, title string) *screen {
 			notesPane(c, "customer", id),
 		},
 	}
+}
+
+// contactScreen is one person, from what the list already holds. Enter on
+// the customer line goes to the customer.
+func contactScreen(k api.Contact) *screen {
+	details := &pane{name: "Details", cols: []column{{"DETAIL", 10}, {"", 0}}, loaded: true}
+	add := func(label, value string, data any) {
+		if value != "" {
+			details.rows = append(details.rows, row{cells: []string{label, value}, data: data})
+		}
+	}
+	add("Email", str(k.PrimaryEmail), nil)
+	add("Phone", str(k.PrimaryPhone), nil)
+	add("Mobile", str(k.MobilePhone), nil)
+	add("Job title", str(k.JobTitle), nil)
+	if k.Customer != nil && k.Customer.ID != "" {
+		name := k.Customer.Name
+		add("Customer", refName(k.Customer), api.Customer{ID: k.Customer.ID, BusinessName: &name})
+	}
+	face := contactCard(k)
+	return &screen{title: face.title, card: &face, panes: []*pane{details}}
 }
 
 func projectScreen(c *api.Client, id, title string) *screen {
@@ -391,6 +478,8 @@ func open(c *api.Client, data any) *screen {
 	switch v := data.(type) {
 	case api.Customer:
 		return customerScreen(c, v.ID, customerName(v))
+	case api.Contact:
+		return contactScreen(v)
 	case api.Project:
 		return projectScreen(c, v.ID, joinNonEmpty(" ", str(v.Reference), v.Name))
 	case api.Task:

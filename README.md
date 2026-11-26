@@ -144,12 +144,14 @@ Dates are shown and typed day first, `26/11/2026`. `today`, `tomorrow` and
 beagle tui
 ```
 
-Your tasks, customers and projects in one full-screen view. It opens on the tasks that are
+Your tasks, customers, contacts and projects in one full-screen view. In a wide
+window the customer or contact under the cursor is shown on a card beside the
+list. It opens on the tasks that are
 overdue or due soon.
 
 | Key | Does |
 |---|---|
-| `1` `2` `3` `4` | Home, Customers, Projects, Tasks |
+| `1` `2` `3` `4` `5` | Home, Customers, Projects, Tasks, Contacts |
 | `↑` `↓` or `j` `k` | move; `g` and `G` jump to the first and last row |
 | `enter` | open the row; `esc` goes back |
 | `tab` | next tab on a customer or project |

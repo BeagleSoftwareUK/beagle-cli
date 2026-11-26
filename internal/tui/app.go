@@ -19,6 +19,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/api"
+	"github.com/BeagleSoftwareUK/beagle-cli/internal/output"
 )
 
 // Model is the whole program: a stack of screens, at most one overlay on
@@ -354,6 +355,7 @@ func (m *Model) commands() []command {
 		{"Customers", []string{"2"}, func(m *Model) tea.Cmd { return m.root(customersScreen(m.client)) }},
 		{"Projects", []string{"3"}, func(m *Model) tea.Cmd { return m.root(projectsScreen(m.client)) }},
 		{"Tasks", []string{"4"}, func(m *Model) tea.Cmd { return m.root(tasksScreen(m.client)) }},
+		{"Contacts", []string{"5"}, func(m *Model) tea.Cmd { return m.root(contactsScreen(m.client)) }},
 		{"Search everything", []string{"/"}, func(m *Model) tea.Cmd { m.overlay = newSearch(); return nil }},
 		{"Filter this list", []string{"f"}, (*Model).startFilter},
 		{"New task", []string{"n"}, (*Model).newTask},
@@ -394,6 +396,12 @@ func (m *Model) headLines() []string {
 	var lines []string
 	if s.err != nil {
 		lines = append(lines, m.st.bad.Render(errText(s.err)), "")
+	} else if s.card != nil && m.height >= 20 {
+		lines = append(lines, s.card.wide(m.st, max(40, m.width))...)
+	} else if s.card != nil {
+		lines = append(lines, m.st.bold.Render(s.card.title), "")
+	} else if s.hero && m.height >= 24 && m.width >= 64 {
+		lines = append(lines, m.heroLines()...)
 	} else if len(s.head) > 0 {
 		lines = append(lines, m.st.bold.Render(s.head[0]))
 		for _, line := range s.head[1:] {
@@ -408,15 +416,73 @@ func (m *Model) headLines() []string {
 	if len(s.panes) > 1 {
 		tabs := make([]string, len(s.panes))
 		for i, p := range s.panes {
+			label := p.name
+			if p.loaded && p.err == nil {
+				// How many, once known: "Contacts 3", or "Tasks 50+".
+				label += fmt.Sprintf(" %d", len(p.rows))
+				if p.more {
+					label += "+"
+				}
+			}
 			if i == s.tab {
-				tabs[i] = m.st.tabOn.Render(p.name)
+				tabs[i] = m.st.tabOn.Render(label)
 			} else {
-				tabs[i] = m.st.tabOff.Render(p.name)
+				tabs[i] = m.st.tabOff.Render(label)
 			}
 		}
-		lines = append(lines, strings.Join(tabs, "   "))
+		lines = append(lines, strings.Join(tabs, " "))
 	}
 	return lines
+}
+
+// heroLines is the logo with a greeting and the day's count beside it.
+func (m *Model) heroLines() []string {
+	name := m.me.Beagle.Name
+	if first := strings.Fields(name); len(first) > 0 {
+		name = first[0]
+	}
+	greeting := "Good evening"
+	switch hour := m.now().Hour(); {
+	case hour < 12:
+		greeting = "Good morning"
+	case hour < 18:
+		greeting = "Good afternoon"
+	}
+	if name != "" {
+		greeting += ", " + output.Clean(name)
+	}
+	where := strings.TrimPrefix(strings.TrimPrefix(m.host, "https://"), "http://")
+	if m.me.Organisation != nil {
+		where = joinNonEmpty(" · ", m.me.Organisation.Name, where)
+	}
+
+	p := m.top().panes[0]
+	count := map[string]int{}
+	for _, r := range p.rows {
+		if len(r.cells) > 0 {
+			count[r.cells[0]]++
+		}
+	}
+	day := m.st.dim.Render("Loading your tasks…")
+	switch {
+	case p.err != nil:
+		day = ""
+	case p.loaded && len(p.rows) == 0:
+		day = m.st.good.Render("Nothing due. Enjoy it.")
+	case p.loaded:
+		day = strings.Join([]string{
+			m.st.bad.Render(fmt.Sprintf("%d overdue", count["Overdue"])),
+			m.st.warn.Render(fmt.Sprintf("%d due today", count["Today"])),
+			m.st.dim.Render(fmt.Sprintf("%d coming up", count["Soon"])),
+		}, m.st.dim.Render("  ·  "))
+	}
+
+	beside := []string{"", m.st.brand.Render("Beagle CRM"), greeting, m.st.dim.Render(where), "", day, ""}
+	lines := make([]string, len(logo))
+	for i, mark := range logo {
+		lines[i] = " " + m.st.brand.Render(pad(mark, logoWidth)) + "   " + beside[i]
+	}
+	return append(lines, "")
 }
 
 func (m *Model) bodyHeight() int {
@@ -434,15 +500,15 @@ func (m *Model) render() string {
 	}
 	left := m.st.bar.Render("beagle")
 	if m.me.Organisation != nil {
-		left += "  " + m.me.Organisation.Name
+		left += "  " + m.st.bold.Render(m.me.Organisation.Name)
 	}
 	left += m.st.dim.Render("  " + who)
 	// The four lists, with the one the stack starts from marked.
 	var nav []string
-	for i, name := range []string{"Home", "Customers", "Projects", "Tasks"} {
+	for i, name := range []string{"Home", "Customers", "Projects", "Tasks", "Contacts"} {
 		label := fmt.Sprintf("%d %s", i+1, name)
 		if m.stack[0].title == name {
-			nav = append(nav, m.st.bold.Render(label))
+			nav = append(nav, m.st.brand.Render(label))
 		} else {
 			nav = append(nav, m.st.dim.Render(label))
 		}
@@ -471,7 +537,23 @@ func (m *Model) render() string {
 		for _, line := range head {
 			lines = append(lines, ansi.Truncate(line, width, "…"))
 		}
-		lines = append(lines, strings.Split(m.top().pane().view(m.st, width, max(3, body-len(head))), "\n")...)
+		p, height := m.top().pane(), max(3, body-len(head))
+		// Beside a list of people or companies, the one under the cursor.
+		const side = 38
+		var glance []string
+		if r, ok := p.selected(); ok && p.glance != nil && width >= 100 {
+			if c, ok := p.glance(r); ok {
+				glance = c.tall(m.st, side, height)
+			}
+		}
+		if glance == nil {
+			lines = append(lines, strings.Split(p.view(m.st, width, height), "\n")...)
+		} else {
+			list := width - side - 2
+			for i, line := range strings.Split(p.view(m.st, list, height), "\n") {
+				lines = append(lines, pad(line, list)+"  "+glance[i])
+			}
+		}
 	}
 
 	switch {
