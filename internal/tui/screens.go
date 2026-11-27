@@ -661,13 +661,6 @@ func joinNonEmpty(sep string, parts ...string) string {
 	return strings.Join(kept, sep)
 }
 
-func prefixed(prefix, value string) string {
-	if value == "" {
-		return ""
-	}
-	return prefix + value
-}
-
 // open is the screen Enter leads to from a row, or nil.
 func open(c *api.Client, data any) *screen {
 	switch v := data.(type) {
