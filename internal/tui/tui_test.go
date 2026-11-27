@@ -895,3 +895,43 @@ func TestTheEditorCommand(t *testing.T) {
 		t.Errorf("the editor wrote %q", got)
 	}
 }
+
+func TestTasksAndProjectsShowTheirStateAtAGlance(t *testing.T) {
+	h := start(t)
+	h.m.now = func() time.Time { return time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC) }
+	h.send(tea.WindowSizeMsg{Width: 124, Height: 32})
+
+	// A task that is late says by how much, on the card beside the list.
+	h.press("4")
+	h.sees("○ todo", "DUE", "18/11/2026 · 8 days late", "ASSIGNED TO")
+	// In a narrow window there is no card, and the list keeps its columns.
+	h.send(tea.WindowSizeMsg{Width: 90, Height: 32})
+	h.seesNot("days late")
+	h.sees("○ todo", "18/11/2026")
+
+	h.send(tea.WindowSizeMsg{Width: 124, Height: 32})
+	h.press("enter")
+	h.sees("due 18/11/2026 · 8 days late", "assigned to Example Name", "An example description.")
+
+	h.press("3")
+	h.sees("◌ draft", "EN    Example Name")
+	h.press("enter")
+	h.sees("phases", "0/1", "● Example Name", "tasks", "Tasks 1")
+}
+
+func TestADueDayIsColouredOnlyWhileTheTaskIsOpen(t *testing.T) {
+	st := newStyles(true)
+	late := row{cells: []string{"a", "18/11/2026"}, due: "2026-11-18", dueCol: 1}
+	for today, want := range map[string]tone{"2026-11-26": toneBad, "2026-11-18": toneWarn, "2026-11-01": toneNone} {
+		if got := late.toneAt(1, today); got != want {
+			t.Errorf("due 18th, today %s: tone %d, want %d", today, got, want)
+		}
+	}
+	done := true
+	if r := taskRow(api.Task{Completed: &done, DueDate: &late.due}); r.toneAt(3, "2026-11-26") != toneNone {
+		t.Error("a finished task's due day is still shown as late")
+	}
+	if got := ansi.Strip(meter(st, 1, 4, 8)); ansi.StringWidth(got) != 8 {
+		t.Errorf("meter is %d wide", ansi.StringWidth(got))
+	}
+}

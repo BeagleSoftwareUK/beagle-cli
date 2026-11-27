@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/BeagleSoftwareUK/beagle-cli/internal/output"
@@ -17,8 +18,29 @@ type row struct {
 	data  any
 	// badge is the name whose initials lead the row, in a list with faces.
 	badge string
+	// tones colours cells, by column: a state, a reference number.
+	tones []tone
+	// due is the day (2026-11-26) an open record is due, shown in column
+	// dueCol: it is coloured once that day has come.
+	due    string
+	dueCol int
 	// keepSpaces leaves the text as written (a line of a note or description).
 	keepSpaces bool
+}
+
+func (r row) toneAt(col int, today string) tone {
+	if r.due != "" && col == r.dueCol && today != "" {
+		switch {
+		case r.due < today:
+			return toneBad
+		case r.due == today:
+			return toneWarn
+		}
+	}
+	if col >= 0 && col < len(r.tones) {
+		return r.tones[col]
+	}
+	return toneNone
 }
 
 // column is a list column. Width 0 takes whatever the fixed columns leave.
@@ -201,7 +223,7 @@ func (p *pane) view(st styles, width, height int) string {
 	margin := strings.Repeat(" ", indent)
 	width = max(1, width-indent)
 	widths := p.widths(width)
-	lines := []string{margin + st.header.Render(p.line(widths, titles(p.cols)))}
+	lines := []string{margin + st.header.Render(p.line(widths, titles(p.cols), nil))}
 
 	rows := p.visible()
 	body := height - 1
@@ -224,9 +246,24 @@ func (p *pane) view(st styles, width, height int) string {
 			p.top = p.cursor - body + 1
 		}
 		for i := p.top; i < len(rows) && i < p.top+body; i++ {
-			line := p.line(widths, rows[i].cells)
-			if rows[i].keepSpaces && len(rows[i].cells) == 1 {
-				line = ansi.Truncate(strings.ReplaceAll(output.Clean(rows[i].cells[0]), "\t", "    "), width, "…")
+			r, chosen := rows[i], i == p.cursor
+			line := p.line(widths, r.cells, func(col int, s string) string {
+				look := lipgloss.NewStyle()
+				if chosen {
+					look = st.selected
+				}
+				if t := r.toneAt(col, st.today); t != toneNone {
+					look = look.Foreground(st.tone(t).GetForeground())
+				} else if !chosen {
+					return s
+				}
+				return look.Render(s)
+			})
+			if r.keepSpaces && len(r.cells) == 1 {
+				line = ansi.Truncate(strings.ReplaceAll(output.Clean(r.cells[0]), "\t", "    "), width, "…")
+				if chosen {
+					line = st.selected.Render(line)
+				}
 			}
 			face := ""
 			if p.faces {
@@ -236,8 +273,9 @@ func (p *pane) view(st styles, width, height int) string {
 				}
 				face = st.avatar(name).Render(" "+pad(initials(name), 2)+" ") + " "
 			}
-			if i == p.cursor {
-				line = st.cursor.Render("▌") + " " + face + st.selected.Render(pad(line, width))
+			if chosen {
+				rest := strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
+				line = st.cursor.Render("▌") + " " + face + line + st.selected.Render(rest)
 			} else {
 				line = "  " + face + line
 			}
@@ -294,7 +332,9 @@ func (p *pane) widths(total int) []int {
 	}
 }
 
-func (p *pane) line(widths []int, cells []string) string {
+// line lays the cells out in their columns. paint, if given, colours each
+// cell and (as column -1) the gap between two.
+func (p *pane) line(widths []int, cells []string, paint func(col int, s string) string) string {
 	var parts []string
 	for i, w := range widths {
 		if w < 0 {
@@ -304,7 +344,14 @@ func (p *pane) line(widths []int, cells []string) string {
 		if i < len(cells) {
 			cell = oneLine(cells[i])
 		}
-		parts = append(parts, pad(ansi.Truncate(cell, w, "…"), w))
+		cell = pad(ansi.Truncate(cell, w, "…"), w)
+		if paint != nil {
+			cell = paint(i, cell)
+		}
+		parts = append(parts, cell)
+	}
+	if paint != nil {
+		return strings.Join(parts, paint(-1, "  "))
 	}
 	return strings.TrimRight(strings.Join(parts, "  "), " ")
 }

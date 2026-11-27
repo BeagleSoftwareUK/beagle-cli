@@ -2,6 +2,7 @@ package tui
 
 import (
 	"hash/fnv"
+	"image/color"
 
 	"charm.land/lipgloss/v2"
 )
@@ -25,6 +26,43 @@ type styles struct {
 	box      lipgloss.Style
 	border   lipgloss.Style // a card's outline
 	avatars  []lipgloss.Style
+	onTone   color.Color // text on a square of a tone's colour
+	// today is the day the screen is drawn on, as 2026-11-26: what a due date
+	// is late against. Set at each draw.
+	today string
+}
+
+// tone is the colour a state is shown in.
+type tone int
+
+const (
+	toneNone tone = iota
+	toneGood
+	toneWarn
+	toneBad
+	toneDim
+	toneBrand
+)
+
+func (st styles) tone(t tone) lipgloss.Style {
+	switch t {
+	case toneGood:
+		return st.good
+	case toneWarn:
+		return st.warn
+	case toneBad:
+		return st.bad
+	case toneDim:
+		return st.dim
+	case toneBrand:
+		return st.cursor
+	}
+	return lipgloss.NewStyle()
+}
+
+// chip is a square filled with a tone's colour, for a card's face.
+func (st styles) chip(t tone) lipgloss.Style {
+	return lipgloss.NewStyle().Bold(true).Background(st.tone(t).GetForeground()).Foreground(st.onTone)
 }
 
 func newStyles(dark bool) styles {
@@ -54,6 +92,7 @@ func newStyles(dark bool) styles {
 		key:      lipgloss.NewStyle().Bold(true).Foreground(accent),
 		box:      lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(muted).Padding(0, 1),
 		border:   lipgloss.NewStyle().Foreground(faint),
+		onTone:   onAccent,
 	}
 	// One colour per name, the same every time, so a face is recognised.
 	for _, hex := range []string{"#5bd0f5", "#f9a8d4", "#fcd34d", "#86efac", "#c4b5fd", "#fdba74", "#67e8f9", "#fca5a5"} {

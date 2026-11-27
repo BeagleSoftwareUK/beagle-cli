@@ -397,19 +397,11 @@ func (m *Model) headLines() []string {
 	if s.err != nil {
 		lines = append(lines, m.st.bad.Render(errText(s.err)), "")
 	} else if s.card != nil && m.height >= 20 {
-		lines = append(lines, s.card.wide(m.st, max(40, m.width))...)
+		lines = append(lines, s.card.wide(m.st, max(40, m.width), m.height >= 28)...)
 	} else if s.card != nil {
 		lines = append(lines, m.st.bold.Render(s.card.title), "")
 	} else if s.hero && m.height >= 24 && m.width >= 64 {
 		lines = append(lines, m.heroLines()...)
-	} else if len(s.head) > 0 {
-		lines = append(lines, m.st.bold.Render(s.head[0]))
-		for _, line := range s.head[1:] {
-			if line != "" {
-				lines = append(lines, m.st.dim.Render(line))
-			}
-		}
-		lines = append(lines, "")
 	} else if s.loading {
 		lines = append(lines, m.st.dim.Render("Loading…"), "")
 	}
@@ -493,6 +485,7 @@ func (m *Model) bodyHeight() int {
 func (m *Model) rowsShown() int { return max(1, m.bodyHeight()-1) }
 
 func (m *Model) render() string {
+	m.st.today = m.now().Format(time.DateOnly)
 	width := max(40, m.width)
 	who := m.me.Beagle.Name
 	if who == "" {

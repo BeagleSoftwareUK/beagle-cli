@@ -144,10 +144,11 @@ Dates are shown and typed day first, `26/11/2026`. `today`, `tomorrow` and
 beagle tui
 ```
 
-Your tasks, customers, contacts and projects in one full-screen view. In a wide
-window the customer or contact under the cursor is shown on a card beside the
-list. It opens on the tasks that are
-overdue or due soon.
+Your tasks, customers, contacts and projects in one full-screen view. It opens
+on the tasks that are overdue or due soon. A due day that has passed is shown
+in red, and today's in amber. In a wide window the row under the cursor is
+shown on a card beside the list, and a project opens with how many of its tasks
+and phases are done.
 
 | Key | Does |
 |---|---|
