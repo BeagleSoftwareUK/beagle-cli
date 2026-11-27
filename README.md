@@ -40,7 +40,7 @@ scoop bucket add beagle https://github.com/BeagleSoftwareUK/scoop-bucket
 scoop install beagle
 ```
 
-Installed either of these ways, upgrade with `brew upgrade beagle` or
+Installed either of these ways, upgrade with `brew upgrade --cask beagle` or
 `scoop update beagle`; `beagle upgrade` will point you to it.
 
 **With Go** 1.26 or later:

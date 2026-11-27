@@ -906,7 +906,7 @@ func TestUpgradeRefusals(t *testing.T) {
 		return u, nil
 	}
 	code, _, errOut = w.runWith(func(a *App) { a.NewUpdater = brewed }, "upgrade")
-	if code == ExitOK || !strings.Contains(errOut, "brew upgrade beagle") {
+	if code == ExitOK || !strings.Contains(errOut, "brew upgrade --cask beagle") {
 		t.Errorf("homebrew: code=%d err=%s", code, errOut)
 	}
 	// --check still answers for a Homebrew install.

@@ -118,7 +118,7 @@ func (u *Updater) Managed() error {
 	p := filepath.ToSlash(u.Exe)
 	switch {
 	case strings.Contains(p, "/Cellar/"), strings.Contains(p, "/Caskroom/"):
-		return &ManagedError{"Homebrew", "brew upgrade beagle"}
+		return &ManagedError{"Homebrew", "brew upgrade --cask beagle"}
 	case strings.Contains(strings.ToLower(p), "/scoop/apps/"):
 		return &ManagedError{"Scoop", "scoop update beagle"}
 	}
