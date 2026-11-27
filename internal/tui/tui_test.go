@@ -232,7 +232,7 @@ func (h *harness) seesNot(part string) {
 
 func TestHomeShowsMyTasks(t *testing.T) {
 	h := start(t)
-	h.sees("beagle", "Example Name", "Home", "WHEN", "Overdue", "TSK-00001")
+	h.sees("Beagle", "Example Name", "Home", "WHEN", "Overdue", "TSK-00001")
 	if q := h.last("GET", "/api/v1/tasks").Query; q != "scope=agenda" {
 		t.Errorf("query = %q", q)
 	}
@@ -261,7 +261,7 @@ func TestHomeGreetsYouUnderTheLogoWhenThereIsRoom(t *testing.T) {
 	h := start(t)
 	h.m.now = func() time.Time { return time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC) }
 	h.send(tea.WindowSizeMsg{Width: 100, Height: 30})
-	h.sees(logo[0], "Beagle CRM", "Good morning, Example", "1 overdue", "0 due today")
+	h.sees(logo[0], "B E A G L E   C R M", "Good morning, Example", "1 overdue", "0 due today")
 
 	// A short window keeps its lines for the tasks.
 	h.send(tea.WindowSizeMsg{Width: 100, Height: 16})
@@ -274,7 +274,7 @@ func TestACustomerIsShownAtAGlanceBesideTheList(t *testing.T) {
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 30})
 	h.press("2")
 	// The mobile number and the website are on the card, not in the list.
-	h.sees("ET  Example Trading Ltd", "● Active", "MOBILE", "07700 900000", "https://example.com")
+	h.sees("ET  Example Trading Ltd", " Active ", "MOBILE", "07700 900000", "https://example.com")
 
 	h.send(tea.WindowSizeMsg{Width: 90, Height: 30})
 	h.seesNot("MOBILE")
@@ -903,18 +903,18 @@ func TestTasksAndProjectsShowTheirStateAtAGlance(t *testing.T) {
 
 	// A task that is late says by how much, on the card beside the list.
 	h.press("4")
-	h.sees("○ todo", "DUE", "18/11/2026 · 8 days late", "ASSIGNED TO")
+	h.sees(" To do ", "DUE", "18/11/2026 · 8 days late", "ASSIGNED TO")
 	// In a narrow window there is no card, and the list keeps its columns.
 	h.send(tea.WindowSizeMsg{Width: 90, Height: 32})
 	h.seesNot("days late")
-	h.sees("○ todo", "18/11/2026")
+	h.sees(" To do ", "18/11/2026")
 
 	h.send(tea.WindowSizeMsg{Width: 124, Height: 32})
 	h.press("enter")
 	h.sees("due 18/11/2026 · 8 days late", "assigned to Example Name", "An example description.")
 
 	h.press("3")
-	h.sees("◌ draft", "EN    Example Name")
+	h.sees(" Draft ", "EN    Example Name")
 	h.press("enter")
 	h.sees("phases", "0/1", "● Example Name", "tasks", "Tasks 1")
 }
@@ -934,4 +934,28 @@ func TestADueDayIsColouredOnlyWhileTheTaskIsOpen(t *testing.T) {
 	if got := ansi.Strip(meter(st, 1, 4, 8)); ansi.StringWidth(got) != 8 {
 		t.Errorf("meter is %d wide", ansi.StringWidth(got))
 	}
+}
+
+func TestAListIsHeadedAndTheListsAreDownTheSideLikeTheApp(t *testing.T) {
+	h := start(t)
+	h.send(tea.WindowSizeMsg{Width: 124, Height: 32})
+	h.press("3")
+	// The page's name in spaced capitals, how many, and the lists down the side.
+	h.sees("P R O J E C T S", "1 projects", "+ New task  n", " 3 Projects ", "Search  /")
+	lines := strings.Split(h.screen(), "\n")
+	if !strings.HasPrefix(lines[2], "  1 Home") {
+		t.Errorf("the rail does not start with Home: %q", lines[2])
+	}
+
+	// A narrow window has no room for the rail: the lists stay in the top bar.
+	h.send(tea.WindowSizeMsg{Width: 90, Height: 32})
+	h.sees("1 Home  2 Customers  3 Projects", "P R O J E C T S")
+	if strings.HasPrefix(strings.Split(h.screen(), "\n")[2], "  1 Home") {
+		t.Error("the rail is shown in a narrow window")
+	}
+
+	// A short one keeps its lines for the list.
+	h.send(tea.WindowSizeMsg{Width: 90, Height: 16})
+	h.seesNot("P R O J E C T S")
+	h.sees("PR-00001")
 }

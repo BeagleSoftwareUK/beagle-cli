@@ -30,7 +30,10 @@ type Model struct {
 	host   string
 	me     api.Me
 
-	st     styles
+	st styles
+	// band is the looks for text on the navy header band and the rail, which
+	// are dark whatever the terminal's background is.
+	band   styles
 	width  int
 	height int
 
@@ -60,7 +63,7 @@ type Model struct {
 func New(ctx context.Context, client *api.Client, host string, me api.Me) *Model {
 	m := &Model{
 		ctx: ctx, client: client, host: host, me: me,
-		st: newStyles(true), width: 100, height: 30,
+		st: newStyles(true), band: newStyles(true), width: 100, height: 30,
 		now: time.Now, debounce: 250 * time.Millisecond,
 		runEditor: func(path string, done func(error) tea.Msg) tea.Cmd {
 			return tea.ExecProcess(editorCommand(path), done)
@@ -391,17 +394,66 @@ func (m *Model) View() tea.View {
 // at the bottom.
 const chrome = 4
 
+// railWidth is the navigation down the left side, as the app has it.
+const railWidth = 15
+
+// railed reports whether the window has room for the rail.
+func (m *Model) railed() bool { return m.width >= 100 && m.height >= 14 }
+
+// contentWidth is the width of everything to the right of the rail.
+func (m *Model) contentWidth() int {
+	width := max(40, m.width)
+	if m.railed() {
+		width -= railWidth + 1
+	}
+	return width
+}
+
+// railLine is line i of the rail, counted from the line under the top bar.
+func (m *Model) railLine(i int) string {
+	names := []string{"Home", "Customers", "Projects", "Tasks", "Contacts"}
+	// A line between the items when the window is tall enough for it.
+	step := 1
+	if m.height >= 2*len(names)+8 {
+		step = 2
+	}
+	item := (i - 1) / step
+	if i < 1 || (i-1)%step != 0 || item >= len(names) {
+		return onBand("", railWidth)
+	}
+	text := fmt.Sprintf(" %d %s", item+1, names[item])
+	if m.stack[0].title == names[item] {
+		return onBand(" "+m.band.tabOn.Padding(0).Render(pad(text, railWidth-2)), railWidth)
+	}
+	return onBand(" "+m.band.dim.Render(text), railWidth)
+}
+
 func (m *Model) headLines() []string {
-	s := m.top()
+	s, width, b := m.top(), m.contentWidth(), m.band
+	banded := func(lines []string, roomy bool) []string {
+		var out []string
+		if roomy {
+			out = append(out, onBand("", width))
+		}
+		for _, line := range lines {
+			out = append(out, onBand("  "+line, width))
+		}
+		if roomy {
+			out = append(out, onBand("", width))
+		}
+		return append(out, "")
+	}
 	var lines []string
 	if s.err != nil {
 		lines = append(lines, m.st.bad.Render(errText(s.err)), "")
 	} else if s.card != nil && m.height >= 20 {
-		lines = append(lines, s.card.wide(m.st, max(40, m.width), m.height >= 28)...)
+		lines = banded(s.card.wide(b, width-2, m.height >= 28), m.height >= 28)
 	} else if s.card != nil {
-		lines = append(lines, m.st.bold.Render(s.card.title), "")
-	} else if s.hero && m.height >= 24 && m.width >= 64 {
-		lines = append(lines, m.heroLines()...)
+		lines = banded([]string{b.bold.Render(s.card.title) + "  " + s.card.tagText(b)}, false)
+	} else if s.hero && m.height >= 24 && width >= 64 {
+		lines = banded(m.heroLines(), false)
+	} else if len(m.stack) == 1 && m.height >= 20 {
+		lines = banded(m.listHero(width-4), false)
 	} else if s.loading {
 		lines = append(lines, m.st.dim.Render("Loading…"), "")
 	}
@@ -427,8 +479,41 @@ func (m *Model) headLines() []string {
 	return lines
 }
 
+// listHero heads a list the way the app heads a page: its name in small
+// spaced capitals, the organisation, how many there are, and the main action.
+func (m *Model) listHero(width int) []string {
+	s, b := m.top(), m.band
+	p := s.pane()
+	org := "Beagle CRM"
+	if m.me.Organisation != nil {
+		org = output.Clean(m.me.Organisation.Name)
+	}
+	title := b.bold.Render(org)
+	actions := b.button.Render("+ New task  n") + " " + b.chipOff.Render("Search  /")
+	if gap := width - ansi.StringWidth(title) - ansi.StringWidth(actions); gap >= 2 {
+		title += strings.Repeat(" ", gap) + actions
+	}
+	var chips []string
+	switch {
+	case p.err != nil:
+	case p.loaded:
+		count := fmt.Sprint(len(p.rows))
+		if p.more {
+			count += "+"
+		}
+		chips = append(chips, b.chipOff.Render(count+" "+strings.ToLower(p.name)))
+	default:
+		chips = append(chips, b.chipOff.Render("Loading…"))
+	}
+	if p.filter != "" {
+		chips = append(chips, b.chipOff.Render("Matching “"+p.filter+"”"))
+	}
+	return []string{b.cursor.Render(spaced(s.title)), title, strings.Join(chips, " ")}
+}
+
 // heroLines is the logo with a greeting and the day's count beside it.
 func (m *Model) heroLines() []string {
+	b := m.band
 	name := m.me.Beagle.Name
 	if first := strings.Fields(name); len(first) > 0 {
 		name = first[0]
@@ -455,26 +540,26 @@ func (m *Model) heroLines() []string {
 			count[r.cells[0]]++
 		}
 	}
-	day := m.st.dim.Render("Loading your tasks…")
+	day := b.dim.Render("Loading your tasks…")
 	switch {
 	case p.err != nil:
 		day = ""
 	case p.loaded && len(p.rows) == 0:
-		day = m.st.good.Render("Nothing due. Enjoy it.")
+		day = b.good.Render("Nothing due. Enjoy it.")
 	case p.loaded:
 		day = strings.Join([]string{
-			m.st.bad.Render(fmt.Sprintf("%d overdue", count["Overdue"])),
-			m.st.warn.Render(fmt.Sprintf("%d due today", count["Today"])),
-			m.st.dim.Render(fmt.Sprintf("%d coming up", count["Soon"])),
-		}, m.st.dim.Render("  ·  "))
+			b.chip(toneBad).Render(fmt.Sprintf(" %d overdue ", count["Overdue"])),
+			b.chip(toneWarn).Render(fmt.Sprintf(" %d due today ", count["Today"])),
+			b.chipOff.Render(fmt.Sprintf("%d coming up", count["Soon"])),
+		}, " ")
 	}
 
-	beside := []string{"", m.st.brand.Render("Beagle CRM"), greeting, m.st.dim.Render(where), "", day, ""}
+	beside := []string{"", b.cursor.Render(spaced("Beagle CRM")), b.bold.Render(greeting), b.dim.Render(where), "", day, ""}
 	lines := make([]string, len(logo))
 	for i, mark := range logo {
-		lines[i] = " " + m.st.brand.Render(pad(mark, logoWidth)) + "   " + beside[i]
+		lines[i] = b.brand.Render(pad(mark, logoWidth)) + "   " + beside[i]
 	}
-	return append(lines, "")
+	return lines
 }
 
 func (m *Model) bodyHeight() int {
@@ -486,35 +571,43 @@ func (m *Model) rowsShown() int { return max(1, m.bodyHeight()-1) }
 
 func (m *Model) render() string {
 	m.st.today = m.now().Format(time.DateOnly)
-	width := max(40, m.width)
+	m.band.today = m.st.today
+	b := m.band
+	full, width := max(40, m.width), m.contentWidth()
 	who := m.me.Beagle.Name
 	if who == "" {
 		who = m.me.Beagle.Email
 	}
-	left := m.st.bar.Render("beagle")
+	left := " " + b.brand.Render("Beagle")
 	if m.me.Organisation != nil {
-		left += "  " + m.st.bold.Render(m.me.Organisation.Name)
+		left += "  " + b.bold.Render(m.me.Organisation.Name)
 	}
-	left += m.st.dim.Render("  " + who)
+	left += b.dim.Render("  " + who)
 	// The four lists, with the one the stack starts from marked.
 	var nav []string
 	for i, name := range []string{"Home", "Customers", "Projects", "Tasks", "Contacts"} {
 		label := fmt.Sprintf("%d %s", i+1, name)
 		if m.stack[0].title == name {
-			nav = append(nav, m.st.brand.Render(label))
+			nav = append(nav, b.brand.Render(label))
 		} else {
-			nav = append(nav, m.st.dim.Render(label))
+			nav = append(nav, b.dim.Render(label))
 		}
 	}
-	right := strings.Join(nav, "  ")
-	if ansi.StringWidth(left)+ansi.StringWidth(right)+2 > width {
+	right := strings.Join(nav, "  ") + " "
+	if m.railed() {
+		// The lists are down the side, so the bar has room for the two keys
+		// that work everywhere.
+		right = b.chipOff.Render("Search  /") + " " + b.chipOff.Render("Help  ?") + " "
+	}
+	if ansi.StringWidth(left)+ansi.StringWidth(right)+2 > full {
 		right = ""
 	}
 	if m.offline {
-		right = m.st.bad.Render("cannot reach the server")
+		right = b.bad.Render("cannot reach the server") + " "
 	}
-	gap := max(1, width-ansi.StringWidth(left)-ansi.StringWidth(right))
-	lines := []string{ansi.Truncate(left+strings.Repeat(" ", gap)+right, width, "")}
+	gap := max(1, full-ansi.StringWidth(left)-ansi.StringWidth(right))
+	bar := onBand(left+strings.Repeat(" ", gap)+right, full)
+	var lines []string
 
 	titles := make([]string, len(m.stack))
 	for i, s := range m.stack {
@@ -534,7 +627,7 @@ func (m *Model) render() string {
 		// Beside a list of people or companies, the one under the cursor.
 		const side = 38
 		var glance []string
-		if r, ok := p.selected(); ok && p.glance != nil && width >= 100 {
+		if r, ok := p.selected(); ok && p.glance != nil && width >= 96 {
 			if c, ok := p.glance(r); ok {
 				glance = c.tall(m.st, side, height)
 			}
@@ -562,7 +655,12 @@ func (m *Model) render() string {
 		lines = append(lines, "")
 	}
 	lines = append(lines, m.st.dim.Render(ansi.Truncate(m.hints(), width, "…")))
-	return strings.Join(lines, "\n")
+	if m.railed() {
+		for i, line := range lines {
+			lines[i] = m.railLine(i) + " " + line
+		}
+	}
+	return bar + "\n" + strings.Join(lines, "\n")
 }
 
 // fit makes text exactly height lines.

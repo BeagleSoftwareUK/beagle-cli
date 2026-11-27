@@ -169,9 +169,9 @@ func customerCard(c api.Customer) card {
 		},
 	}
 	if c.Active != nil {
-		out.tag, out.tagGood = "Inactive", *c.Active
+		out.tag, out.tagTone = "Inactive", toneDim
 		if *c.Active {
-			out.tag = "Active"
+			out.tag, out.tagTone = "Active", toneGood
 		}
 	}
 	return out
@@ -216,39 +216,40 @@ func contactRow(k api.Contact) row {
 	return row{cells: []string{contactName(k), refName(k.Customer), str(k.JobTitle), str(k.PrimaryEmail), contactPhone(k)}, data: k}
 }
 
-// projectMark is the sign and colour for where a project stands.
-func projectMark(p api.Project) (string, tone) {
+// label is a status as the app writes it: "waiting_on_customer" is
+// "Waiting on customer".
+func label(status string) string {
+	status = strings.ReplaceAll(output.Clean(status), "_", " ")
+	if status == "" {
+		return ""
+	}
+	return strings.ToUpper(status[:1]) + status[1:]
+}
+
+// projectState is where a project stands and the colour the app gives that.
+func projectState(p api.Project) (string, tone) {
 	if p.Blocked {
-		return "⊘", toneBad
+		return "Blocked", toneBad
 	}
 	switch p.Status {
 	case "active":
-		return "●", toneGood
-	case "completed":
-		return "✓", toneGood
+		return "Active", toneGood
+	case "planned":
+		return "Planned", toneIndigo
 	case "waiting_on_customer", "waiting_on_internal":
-		return "◑", toneWarn
-	case "draft", "cancelled":
-		return "◌", toneDim
+		return label(p.Status), toneWarn
 	}
-	return "○", toneNone
-}
-
-func projectStatus(p api.Project) string {
-	status := strings.ReplaceAll(p.Status, "_", " ")
-	if p.Blocked {
-		status += " (blocked)"
-	}
-	return status
+	return label(p.Status), toneDim
 }
 
 func projectOpen(p api.Project) bool { return p.Status != "completed" && p.Status != "cancelled" }
 
 func projectRow(p api.Project) row {
-	mark, colour := projectMark(p)
+	state, colour := projectState(p)
 	r := row{
-		cells: []string{str(p.Reference), p.Name, mark + " " + projectStatus(p), parse.ShowDate(str(p.TargetDate)), refName(p.Customer)},
+		cells: []string{str(p.Reference), p.Name, state, parse.ShowDate(str(p.TargetDate)), refName(p.Customer)},
 		tones: []tone{toneDim, toneNone, colour},
+		pill:  3,
 		data:  p,
 	}
 	if projectOpen(p) {
@@ -258,23 +259,24 @@ func projectRow(p api.Project) row {
 }
 
 // The customer is last: it is the first to go when the card is beside the list.
-var projectCols = []column{{"REF", 9}, {"PROJECT", 0}, {"STATUS", 22}, {"TARGET", 10}, {"CUSTOMER", 24}}
+var projectCols = []column{{"REF", 9}, {"PROJECT", 0}, {"STATUS", 23}, {"TARGET", 10}, {"CUSTOMER", 24}}
 
 func projectCard(p api.Project) card {
-	mark, colour := projectMark(p)
-	blocker := ""
+	state, colour := projectState(p)
+	blocker, status := "", ""
 	if p.Blocked {
-		blocker = oneLine(str(p.BlockerReason))
+		blocker, status = oneLine(str(p.BlockerReason)), label(p.Status)
 	}
 	return card{
 		title:    output.Clean(p.Name),
 		subtitle: joinNonEmpty(" · ", str(p.Reference), refName(p.Customer)),
-		tag:      mark + " " + projectStatus(p),
+		tag:      state,
 		tagTone:  colour,
 		due:      str(p.TargetDate),
 		dueLabel: "target",
 		dueOpen:  projectOpen(p),
 		fields: []detail{
+			{"status", status},
 			{"owner", refName(p.Owner)},
 			{"started", parse.ShowDate(str(p.StartDate))},
 			{"waiting on", strings.ReplaceAll(oneLine(str(p.WaitingOn)), "_", " ")},
@@ -289,19 +291,21 @@ func glanceProject(r row) (card, bool) {
 	return projectCard(p), ok
 }
 
-func phaseMark(ph api.Phase) (string, tone) {
+// phaseState is a phase's status, its colour, and its sign in the row of
+// phases under a project's name.
+func phaseState(ph api.Phase) (state string, colour tone, mark string) {
 	if ph.Blocked {
-		return "⊘", toneBad
+		return "Blocked", toneBad, "⊘"
 	}
 	switch ph.Status {
 	case "completed":
-		return "✓", toneGood
+		return "Completed", toneGood, "✓"
 	case "active":
-		return "●", toneBrand
+		return "Active", toneInfo, "●"
 	case "skipped":
-		return "–", toneDim
+		return "Skipped", toneDim, "–"
 	}
-	return "○", toneDim
+	return label(ph.Status), toneDim, "○"
 }
 
 // projectProgress is the lines under a project's facts: how many of its
@@ -325,7 +329,7 @@ func projectProgress(p api.Project, tasks *pane) func(st styles, width int) []st
 		var steps []string
 		done := 0
 		for _, ph := range p.Phases {
-			mark, colour := phaseMark(ph)
+			_, colour, mark := phaseState(ph)
 			name := st.dim.Render(output.Clean(ph.Name))
 			switch ph.Status {
 			case "completed", "skipped":
@@ -353,33 +357,34 @@ func taskDone(t api.Task) bool {
 	return (t.Completed != nil && *t.Completed) || str(t.Status) == "done"
 }
 
-// taskMark is the sign and colour for where a task stands.
-func taskMark(t api.Task) (string, tone) {
+// taskState is where a task stands, the colour the app's board gives that,
+// and a sign for it.
+func taskState(t api.Task) (state string, colour tone, mark string) {
 	switch {
 	case taskDone(t):
-		return "✓", toneGood
+		return "Done", toneGood, "✓"
 	case t.Blocked != nil && *t.Blocked:
-		return "⊘", toneBad
+		return "Blocked", toneBad, "⊘"
 	}
 	switch str(t.Status) {
+	case "todo":
+		return "To do", toneInfo, "○"
 	case "in_progress":
-		return "◐", toneBrand
+		return "In progress", toneWarn, "◐"
 	case "on_hold":
-		return "◑", toneWarn
-	case "backlog":
-		return "◌", toneDim
+		return "On hold", toneOrange, "◑"
 	case "recurring":
-		return "↻", toneDim
+		return "Recurring", toneDim, "↻"
 	}
-	return "○", toneNone
+	return label(str(t.Status)), toneDim, "◌"
 }
 
 // taskCells makes a task's row, with its number, status and due day in the
 // columns given.
 func taskCells(t api.Task, cells []string, number, status, due int) row {
-	mark, colour := taskMark(t)
-	cells[status] = mark + " " + taskStatus(t)
-	r := row{cells: cells, tones: make([]tone, len(cells)), data: t}
+	state, colour, _ := taskState(t)
+	cells[status] = state
+	r := row{cells: cells, tones: make([]tone, len(cells)), pill: status + 1, data: t}
 	r.tones[number], r.tones[status] = toneDim, colour
 	if !taskDone(t) {
 		r.due, r.dueCol = str(t.DueDate), due
@@ -391,24 +396,16 @@ func taskRow(t api.Task) row {
 	return taskCells(t, []string{str(t.TaskNumber), str(t.Name), "", parse.ShowDate(str(t.DueDate)), refName(t.AssignedTo)}, 0, 2, 3)
 }
 
-func taskStatus(t api.Task) string {
-	status := strings.ReplaceAll(str(t.Status), "_", " ")
-	if t.Blocked != nil && *t.Blocked {
-		status += " (blocked)"
-	}
-	return status
-}
-
-var taskCols = []column{{"NO", 9}, {"TASK", 0}, {"STATUS", 18}, {"DUE", 10}, {"ASSIGNED", 18}}
+var taskCols = []column{{"NO", 9}, {"TASK", 0}, {"STATUS", 13}, {"DUE", 10}, {"ASSIGNED", 18}}
 
 // taskCard is a task at a glance. The description is left off the card that
 // heads the task's own screen, where it is the body.
 func taskCard(t api.Task, describe bool) card {
-	mark, colour := taskMark(t)
+	state, colour, mark := taskState(t)
 	c := card{
 		title:    str(t.Name),
 		subtitle: joinNonEmpty(" · ", str(t.TaskNumber), refName(t.Customer)),
-		tag:      mark + " " + taskStatus(t),
+		tag:      state,
 		tagTone:  colour,
 		mark:     mark,
 		markTone: colour,
@@ -417,8 +414,8 @@ func taskCard(t api.Task, describe bool) card {
 		dueOpen:  !taskDone(t),
 		fields:   []detail{{"assigned to", refName(t.AssignedTo)}},
 	}
-	if c.tagTone == toneNone {
-		c.tagTone = toneDim
+	if t.Blocked != nil && *t.Blocked && !taskDone(t) {
+		c.fields = append(c.fields, detail{"status", label(str(t.Status))})
 	}
 	if t.Priority != nil && *t.Priority {
 		c.fields = append(c.fields, detail{"priority", "▲ High"})
@@ -445,7 +442,7 @@ var noteCols = []column{{"DATE", 10}, {"BY", 18}, {"NOTE", 0}}
 func homeScreen(c *api.Client) *screen {
 	agenda := &pane{
 		name: "My tasks",
-		cols: []column{{"WHEN", 9}, {"NO", 9}, {"TASK", 0}, {"DUE", 10}, {"STATUS", 18}}, glance: glanceTask,
+		cols: []column{{"WHEN", 9}, {"NO", 9}, {"TASK", 0}, {"DUE", 10}, {"STATUS", 13}}, glance: glanceTask,
 		fetch: func(ctx context.Context, _ int, _ string) ([]row, bool, error) {
 			a, err := c.Agenda(ctx)
 			if err != nil {
@@ -575,7 +572,7 @@ func contactScreen(k api.Contact) *screen {
 }
 
 func projectScreen(c *api.Client, id, title string) *screen {
-	phases := &pane{name: "Phases", cols: []column{{"PHASE", 0}, {"STATUS", 18}, {"TARGET", 10}}, loaded: true}
+	phases := &pane{name: "Phases", cols: []column{{"PHASE", 0}, {"STATUS", 13}, {"TARGET", 10}}, loaded: true}
 	tasks := &pane{name: "Tasks", cols: taskCols, glance: glanceTask,
 		fetch: func(ctx context.Context, _ int, _ string) ([]row, bool, error) {
 			got, err := c.ProjectTasks(ctx, id)
@@ -592,8 +589,8 @@ func projectScreen(c *api.Client, id, title string) *screen {
 			s.card = &face
 			phases.rows = nil
 			for _, ph := range p.Phases {
-				mark, colour := phaseMark(ph)
-				r := row{cells: []string{ph.Name, mark + " " + strings.ReplaceAll(ph.Status, "_", " "), parse.ShowDate(str(ph.TargetDate))}, tones: []tone{toneNone, colour}, data: ph}
+				state, colour, _ := phaseState(ph)
+				r := row{cells: []string{ph.Name, state, parse.ShowDate(str(ph.TargetDate))}, tones: []tone{toneNone, colour}, pill: 2, data: ph}
 				if ph.Status == "planned" || ph.Status == "active" {
 					r.due, r.dueCol = str(ph.TargetDate), 2
 				}

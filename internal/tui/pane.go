@@ -24,6 +24,9 @@ type row struct {
 	// dueCol: it is coloured once that day has come.
 	due    string
 	dueCol int
+	// pill is the column, counted from 1, whose text is shown as a filled pill
+	// in its tone: a status.
+	pill int
 	// keepSpaces leaves the text as written (a line of a note or description).
 	keepSpaces bool
 }
@@ -251,6 +254,12 @@ func (p *pane) view(st styles, width, height int) string {
 				look := lipgloss.NewStyle()
 				if chosen {
 					look = st.selected
+				}
+				if col >= 0 && r.pill == col+1 {
+					text := strings.TrimRight(s, " ")
+					if gap := ansi.StringWidth(s) - ansi.StringWidth(text) - 2; text != "" && gap >= 0 {
+						return st.chip(r.toneAt(col, st.today)).Render(" "+text+" ") + look.Render(strings.Repeat(" ", gap))
+					}
 				}
 				if t := r.toneAt(col, st.today); t != toneNone {
 					look = look.Foreground(st.tone(t).GetForeground())

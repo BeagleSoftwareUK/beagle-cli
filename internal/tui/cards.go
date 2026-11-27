@@ -50,10 +50,8 @@ type detail struct{ label, value string }
 type card struct {
 	title    string
 	subtitle string
-	// tag is a short state, such as "Active"; tagGood colours it.
+	// tag is a short state, such as "Active", shown as a pill in tagTone.
 	tag     string
-	tagGood bool
-	// tagTone, when set, is the tag's colour, and the tag is shown as written.
 	tagTone tone
 	// mark stands in the face in place of initials, in the colour of markTone:
 	// a task's tick.
@@ -70,15 +68,10 @@ type card struct {
 }
 
 func (c card) tagText(st styles) string {
-	switch {
-	case c.tag == "":
+	if c.tag == "" {
 		return ""
-	case c.tagTone != toneNone:
-		return st.tone(c.tagTone).Render(c.tag)
-	case c.tagGood:
-		return st.good.Render("● " + c.tag)
 	}
-	return st.dim.Render("○ " + c.tag)
+	return st.chip(c.tagTone).Render(" " + c.tag + " ")
 }
 
 // face is the square of colour with the initials in it, three lines high.
@@ -142,21 +135,23 @@ func meter(st styles, done, total, width int) string {
 	return st.cursor.Render(strings.Repeat("━", filled)) + st.border.Render(strings.Repeat("━", width-filled))
 }
 
-// framed puts lines in a rounded outline exactly width wide.
+// framed puts lines in a rounded outline exactly width wide, with the cyan
+// edge along the top that the app's cards have.
 func framed(st styles, lines []string, width int) []string {
 	inner := max(1, width-4)
 	edge := func(s string) string { return st.border.Render(s) }
-	out := []string{edge("╭" + strings.Repeat("─", width-2) + "╮")}
+	out := []string{st.cursor.Render("╭" + strings.Repeat("─", width-2) + "╮")}
 	for _, line := range lines {
 		out = append(out, edge("│")+" "+pad(ansi.Truncate(line, inner, "…"), inner)+" "+edge("│"))
 	}
 	return append(out, edge("╰"+strings.Repeat("─", width-2)+"╯"))
 }
 
-// wide is the card across the top of a record: the face, then the name and
-// the fields running along lines beside it.
+// wide is the record across the top of its screen: the face, then the name
+// and the fields running along lines beside it. The lines are not framed;
+// they go on the header band.
 func (c card) wide(st styles, width int, roomy bool) []string {
-	room := max(10, width-4-8)
+	room := max(10, width-2-8)
 	text := []string{ansi.Truncate(st.brand.Render(c.title), room-12, "…")}
 	if tag := c.tagText(st); tag != "" {
 		text[0] += "  " + tag
@@ -195,7 +190,7 @@ func (c card) wide(st styles, width int, roomy bool) []string {
 		}
 		lines = append(lines, left+"  "+right)
 	}
-	return framed(st, lines, width)
+	return lines
 }
 
 // tall is the card beside a list, for the row under the cursor: the fields
