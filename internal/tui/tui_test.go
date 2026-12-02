@@ -919,6 +919,16 @@ func TestTasksAndProjectsShowTheirStateAtAGlance(t *testing.T) {
 	h.sees("phases", "0/1", "● Example Name", "tasks", "Tasks 1")
 }
 
+func TestAProjectReadyToInvoiceHasItsOwnState(t *testing.T) {
+	state, colour := projectState(api.Project{Status: "ready_to_invoice"})
+	if state != "Ready to invoice" || colour != toneInfo {
+		t.Errorf("ready_to_invoice is %q in tone %d", state, colour)
+	}
+	if !projectOpen(api.Project{Status: "ready_to_invoice"}) {
+		t.Error("a project ready to invoice is not open")
+	}
+}
+
 func TestADueDayIsColouredOnlyWhileTheTaskIsOpen(t *testing.T) {
 	st := newStyles(true)
 	late := row{cells: []string{"a", "18/11/2026"}, due: "2026-11-18", dueCol: 1}

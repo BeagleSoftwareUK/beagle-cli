@@ -289,7 +289,7 @@ func (a *App) projectsCmd() *cobra.Command {
 			})
 		},
 	}
-	list.Flags().StringVar(&status, "status", "", "draft, planned, active, waiting_on_customer, waiting_on_internal, completed or cancelled")
+	list.Flags().StringVar(&status, "status", "", "draft, planned, active, waiting_on_customer, waiting_on_internal, ready_to_invoice, completed or cancelled")
 	list.Flags().StringVar(&search, "search", "", "only projects matching this text")
 	list.Flags().StringVar(&customer, "customer", "", "only this customer's projects")
 	p.register(list)
