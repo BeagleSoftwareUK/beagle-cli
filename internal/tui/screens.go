@@ -238,6 +238,8 @@ func projectState(p api.Project) (string, tone) {
 		return "Planned", toneIndigo
 	case "waiting_on_customer", "waiting_on_internal":
 		return label(p.Status), toneWarn
+	case "ready_to_invoice":
+		return label(p.Status), toneInfo
 	}
 	return label(p.Status), toneDim
 }
